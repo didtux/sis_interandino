@@ -105,7 +105,11 @@ class PreinscripcionService
         return [$monto, 0];
     }
 
-    /** Controles previos de un alumno antiguo: observado y mora de este año. */
+    /**
+     * Controles previos de un alumno antiguo: observado y mensualidades del año.
+     * La deuda cuenta hasta noviembre (todo lo que falta pagar del año), no sólo
+     * lo vencido al día de hoy: el colegio pide estar al día para pre-inscribir.
+     */
     public function controles(string $estCodigo, int $gestionDestino): array
     {
         $est = Estudiante::where('est_codigo', $estCodigo)->first();
@@ -113,11 +117,38 @@ class PreinscripcionService
             ?: EstudianteObservado::vigentePorCi(optional($est)->est_ci, $gestionDestino);
 
         $deuda = 0; $meses = [];
-        $estMora = (new MoraService())->deEstudiante($estCodigo);
+        $estMora = (new MoraService())->enMora(11, gestion_actual(), null, [$estCodigo])->first();
         if ($estMora) { $deuda = $estMora->mora_deuda; $meses = $estMora->mora_meses_pendientes; }
 
         $yaTiene = Preinscripcion::where('est_codigo', $estCodigo)->where('ges_anio', $gestionDestino)->vigentes()->first();
         return ['observado' => $obs, 'deuda' => $deuda, 'meses_deuda' => $meses, 'ya_preinscrito' => $yaTiene];
+    }
+
+    /**
+     * Controles de un alumno NUEVO: que no esté en la lista de observados, que
+     * no sea ya alumno del colegio (mismo CI) y que no tenga otra
+     * pre-inscripción vigente (mismo CI o mismo nombre completo).
+     */
+    public function controlesNuevo(?string $ci, ?string $nombres, ?string $apellidos, int $gestionDestino, ?int $excepto = null): array
+    {
+        $ci = trim((string) $ci);
+        $existente = $ci !== '' ? Estudiante::where('est_ci', $ci)->first() : null;
+        $buscado = EstudianteObservado::nombreComparable($apellidos . ' ' . $nombres);
+        $duplicado = Preinscripcion::where('ges_anio', $gestionDestino)->vigentes()
+            ->when($excepto, fn($q) => $q->where('preinsc_id', '!=', $excepto))
+            ->with('estudiante')->get()
+            ->first(function ($p) use ($ci, $buscado) {
+                $pci = $p->pre_ci ?: optional($p->estudiante)->est_ci;
+                if ($ci !== '' && $pci && trim($pci) === $ci) return true;
+                $nom = $p->est_codigo ? optional($p->estudiante)->est_apellidos . ' ' . optional($p->estudiante)->est_nombres
+                                      : $p->pre_apellidos . ' ' . $p->pre_nombres;
+                return $buscado !== '' && EstudianteObservado::nombreComparable($nom) === $buscado;
+            });
+        return [
+            'observado' => EstudianteObservado::buscarNuevo($ci, $nombres, $apellidos, $gestionDestino),
+            'existente' => $existente,
+            'duplicado' => $duplicado,
+        ];
     }
 
     /**

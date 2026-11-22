@@ -15,13 +15,24 @@
                     @if(session('success'))
                         <div class="alert alert-success">{{ session('success') }}</div>
                     @endif
+                    <form method="GET" class="form-inline mb-3">
+                        <label class="mr-2">Gestión</label>
+                        <select name="gestion" class="form-control form-control-sm mr-2" onchange="this.form.submit()">
+                            @foreach([gestion_actual() + 1, gestion_actual(), gestion_actual() - 1] as $g)
+                                <option value="{{ $g }}" {{ (string) $gestion === (string) $g ? 'selected' : '' }}>{{ $g }}</option>
+                            @endforeach
+                            <option value="todas" {{ $gestion === 'todas' ? 'selected' : '' }}>Todas</option>
+                        </select>
+                        <small class="text-muted">Los descuentos generales valen para todas las gestiones; los de cada familia, sólo para la suya.</small>
+                    </form>
 
                     <table class="table table-striped">
                         <thead>
                             <tr>
                                 <th>Código</th>
                                 <th>Nombre</th>
-                                <th>Porcentaje</th>
+                                <th>Valor</th>
+                                <th>Gestión</th>
                                 <th>Estado</th>
                                 <th>Fecha Registro</th>
                                 <th>Acciones</th>
@@ -32,7 +43,8 @@
                                 <tr>
                                     <td>{{ $d->desc_codigo }}</td>
                                     <td>{{ $d->desc_nombre }}</td>
-                                    <td><span class="badge badge-success">{{ $d->desc_porcentaje }}%</span></td>
+                                    <td><span class="badge badge-success">{{ $d->desc_tipo === 'MONTO' && $d->desc_monto ? 'Bs ' . number_format($d->desc_monto, 2) : $d->desc_porcentaje . '%' }}</span></td>
+                                    <td>{{ $d->desc_gestion ?: 'Todas' }}</td>
                                     <td>
                                         @if($d->desc_estado)
                                             <span class="badge badge-success">Activo</span>

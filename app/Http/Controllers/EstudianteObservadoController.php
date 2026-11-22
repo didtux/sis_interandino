@@ -26,19 +26,35 @@ class EstudianteObservadoController extends Controller
         $gestion = (int) $request->input('gestion', gestion_actual());
         $estado  = $request->input('estado', 'activos'); // activos | liberados | todos
 
-        $q = EstudianteObservado::with(['estudiante.curso', 'estudiante.padres'])
-            ->where('obs_gestion', $gestion);
+        $q = EstudianteObservado::with(['estudiante.curso', 'estudiante.padres']);
+        // Gestión "todas" muestra cualquier año (una observación vieja sin liberar sigue bloqueando)
+        if ($request->input('gestion') !== 'todas') $q->where('obs_gestion', $gestion);
 
         if ($estado === 'activos')   $q->where('obs_activo', 1);
         elseif ($estado === 'liberados') $q->where('obs_activo', 0);
 
-        $observados = $q->orderByDesc('obs_fecha_registro')->paginate(50);
+        // Filtros: nombre / CI / código, tipo de motivo, texto del motivo y curso
+        if ($request->filled('buscar')) {
+            $b = '%' . trim($request->buscar) . '%';
+            $ests = Estudiante::where('est_apellidos', 'like', $b)->orWhere('est_nombres', 'like', $b)
+                ->orWhereRaw("CONCAT(est_apellidos, ' ', est_nombres) LIKE ?", [$b])->orWhere('est_ci', 'like', $b)->pluck('est_codigo');
+            $q->where(fn($w) => $w->whereIn('est_codigo', $ests)->orWhere('obs_estudiante_nombre', 'like', $b)
+                ->orWhere('obs_estudiante_ci', 'like', $b)->orWhere('est_codigo', 'like', $b));
+        }
+        if ($request->filled('tipo')) $q->where('obs_motivo_tipo', $request->tipo);
+        if ($request->filled('motivo')) $q->where('obs_motivo', 'like', '%' . trim($request->motivo) . '%');
+        if ($request->filled('curso')) {
+            $q->whereIn('est_codigo', Estudiante::where('cur_codigo', $request->curso)->pluck('est_codigo'));
+        }
+
+        $observados = $q->orderByDesc('obs_fecha_registro')->paginate(50)->withQueryString();
+        $cursos = \App\Models\Curso::visible()->ordenado()->get();
 
         $estudiantes = Estudiante::visible()
             ->select('est_codigo', 'est_nombres', 'est_apellidos', 'cur_codigo')
             ->orderBy('est_apellidos')->get();
 
-        return view('observados.index', compact('observados', 'gestion', 'estado', 'estudiantes'));
+        return view('observados.index', compact('observados', 'gestion', 'estado', 'estudiantes', 'cursos'));
     }
 
     public function store(Request $request)
@@ -107,7 +123,19 @@ class EstudianteObservadoController extends Controller
             'obs_motivo_liberacion'   => $request->obs_motivo_liberacion,
         ]);
 
-        return back()->with('success', 'Estudiante liberado de la lista.');
+        return back()->with('success', 'Estudiante liberado de la lista.')
+            ->with('abrir_constancia', route('observados.constancia', $obs->obs_id));
+    }
+
+    /** Constancia de liberación: quién, cuándo y por qué se levantó la observación. */
+    public function constanciaPdf($id)
+    {
+        $this->soloDirector();
+        $obs = EstudianteObservado::with('estudiante.curso')->findOrFail($id);
+        abort_if((int) $obs->obs_activo === 1, 404, 'El estudiante sigue observado: todavía no hay constancia de liberación.');
+        $config = \App\Models\SistemaConfiguracion::actual();
+        return \Barryvdh\DomPDF\Facade\Pdf::loadView('observados.constancia-pdf', compact('obs', 'config'))
+            ->setPaper('letter', 'portrait')->stream('constancia-liberacion-' . $obs->obs_id . '.pdf');
     }
 
     public function reportePdf(Request $request)

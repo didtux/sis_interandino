@@ -32,6 +32,7 @@
         table.materias td.centro { text-align: center; }
         .marca-doc { background-color: #f6a623; }
         .marca-dir { background-color: #f5b7d0; }
+        .marca-ambos { background-color: #f5b7d0; border: 3px solid #f6a623 !important; }
         .sin-obs { text-align: center; padding: 10px; font-style: italic; }
         .signature-section { margin-top: 42px; display: table; width: 100%; }
         .signature-box { display: table-cell; width: 50%; padding: 8px 18px; vertical-align: top; }
@@ -97,8 +98,8 @@
                     <tr>
                         <td class="centro">{{ $i + 1 }}</td>
                         <td>{{ mb_strtoupper($m['nombre'], 'UTF-8') }}</td>
-                        <td class="centro {{ $m['origen'] === 'director' ? 'marca-dir' : 'marca-doc' }}">
-                            {{ $m['origen'] === 'director' ? 'DIRECCIÓN' : 'DOCENTE' }}
+                        <td class="centro {{ ['director' => 'marca-dir', 'ambos' => 'marca-ambos'][$m['origen']] ?? 'marca-doc' }}">
+                            {{ ['director' => 'DIRECCIÓN', 'ambos' => 'DOCENTE Y DIRECCIÓN'][$m['origen']] ?? 'DOCENTE' }}
                         </td>
                     </tr>
                 @endforeach

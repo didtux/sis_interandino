@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Asistencia - U.E. Interandino Boliviano</title>
+<!--
+  La APK de asistencia abre esta página. El escaneo ahora está dentro del sistema
+  (/escaneo): pide el usuario "Encargado Escaneo" y registra quién escaneó cada código.
+  La sesión queda abierta en el celular hasta que se cierre a mano.
+-->
+<script>
+  // app_asistencia está al lado de public/: /app_asistencia/... → /public/escaneo
+  var base = location.pathname.split('/app_asistencia')[0];
+  location.replace(base + '/public/escaneo');
+</script>
+<style>body{font-family:Arial,sans-serif;text-align:center;padding:40px 16px;color:#1c4789}</style>
+</head>
+<body>
+<p>Abriendo el sistema de asistencia…</p>
+<p><a href="../public/escaneo">Toque aquí si no se abre solo</a></p>
+</body>
+</html>

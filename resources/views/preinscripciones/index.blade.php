@@ -7,6 +7,10 @@
         <div class="card-header d-flex justify-content-between align-items-center flex-wrap">
             <h4 class="mb-0"><i class="fas fa-user-clock mr-2"></i>Pre-inscripciones {{ $gestion }}</h4>
             <div>
+                @puede('preinscripciones', 'exportar')
+                    <a href="{{ route('preinscripciones.listado-pdf', ['gestion' => $gestion] + request()->only('estado')) }}" target="_blank" class="btn btn-outline-danger mr-1"><i class="fas fa-file-pdf mr-1"></i>Lista por curso</a>
+                    <button type="button" class="btn btn-outline-success mr-1" data-toggle="modal" data-target="#modalIngresos"><i class="fas fa-coins mr-1"></i>Ingresos</button>
+                @endpuede
                 @if($abierta)
                     @puede('preinscripciones', 'crear')
                         <a href="{{ route('preinscripciones.create', ['gestion' => $gestion]) }}" class="btn btn-primary-modern"><i class="fas fa-plus mr-1"></i>Nueva pre-inscripción</a>
@@ -90,5 +94,22 @@
             </div>
         </div>
     </div>
+</div>
+{{-- Ingresos por pre-inscripción en un rango de fechas (vacío = todo) --}}
+<div class="modal fade" id="modalIngresos" tabindex="-1">
+    <div class="modal-dialog"><div class="modal-content">
+        <form method="GET" action="{{ route('preinscripciones.ingresos-pdf') }}" target="_blank">
+            <input type="hidden" name="gestion" value="{{ $gestion }}">
+            <div class="modal-header"><h5 class="modal-title">Ingresos por pre-inscripción {{ $gestion }}</h5><button type="button" class="close" data-dismiss="modal">&times;</button></div>
+            <div class="modal-body">
+                <div class="row">
+                    <div class="col-6 form-group"><label>Desde</label><input type="date" name="desde" class="form-control"></div>
+                    <div class="col-6 form-group"><label>Hasta</label><input type="date" name="hasta" class="form-control"></div>
+                </div>
+                <small class="text-muted">Sin fechas, muestra todo lo cobrado hasta hoy.</small>
+            </div>
+            <div class="modal-footer"><button class="btn btn-success"><i class="fas fa-file-pdf mr-1"></i>Ver reporte</button></div>
+        </form>
+    </div></div>
 </div>
 @endsection

@@ -30,10 +30,19 @@
                                                 data-curso="{{ $e->cur_codigo }}"
                                                 data-ci="{{ $e->est_ci }}"
                                                 data-ingreso="{{ $e->est_fecha ? \Carbon\Carbon::parse($e->est_fecha)->format('d/m/Y') : '' }}"
-                                                data-preinsc="{{ (float) ($e->preinscripcion ?? 0) }}">{{ $e->est_codigo }} - {{ $e->est_nombres }} {{ $e->est_apellidos }}</option>
+                                                data-preinsc="{{ (float) ($e->preinscripcion ?? 0) }}"
+                                                @if(isset($observados[$e->est_codigo])) data-obs="{{ $observados[$e->est_codigo]->obs_motivo_tipo }}: {{ $observados[$e->est_codigo]->obs_motivo }}" @endif
+                                                >{{ isset($observados[$e->est_codigo]) ? '⚠ OBSERVADO · ' : '' }}{{ $e->est_codigo }} - {{ $e->est_nombres }} {{ $e->est_apellidos }}</option>
                                     @endforeach
                                 </select>
                                 <div id="fichaEstudiante" class="alert alert-info py-2 px-3 mt-2 mb-0" style="display:none;font-size:12px;"></div>
+                                <div id="obsEstudiante" class="alert alert-danger py-2 px-3 mt-2 mb-0" style="display:none;font-size:12px;"></div>
+                                @if(auth()->user()->tieneCapacidad('observados.autorizar'))
+                                    <div id="obsOverride" class="custom-control custom-checkbox mt-1" style="display:none;">
+                                        <input type="checkbox" class="custom-control-input" id="overrideObs" name="override_observado" value="1">
+                                        <label class="custom-control-label text-danger small" for="overrideObs">Autorizo la inscripción de este estudiante observado</label>
+                                    </div>
+                                @endif
                             </div>
                             <div class="col-md-5" id="divPadre">
                                 <label>Padre/Tutor <span class="text-danger">*</span></label>
@@ -270,6 +279,10 @@ $('#checkOtroPadre').on('change', function() {
  */
 $('#selectEstudiante').on('change', function() {
     var opt = $(this).find('option:selected');
+    // Lista de observados: avisa al elegir, no después de guardar
+    var obs = opt.data('obs');
+    $('#obsEstudiante').toggle(!!obs).html(obs ? '<i class="fas fa-ban mr-1"></i><strong>ESTUDIANTE OBSERVADO</strong> — ' + obs + '. Sólo la dirección puede autorizar la inscripción.' : '');
+    $('#obsOverride').toggle(!!obs);
     var curso   = opt.data('curso')   || '';
     var ci      = opt.data('ci')      || '';
     var ingreso = opt.data('ingreso') || '';

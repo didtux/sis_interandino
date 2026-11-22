@@ -33,6 +33,10 @@
     <div>Pago: {{ $r->metodo }}@if($r->metodo === 'MIXTO') (Ef. {{ number_format($r->efectivo, 2) }} / QR {{ number_format($r->qr, 2) }})@endif</div>
 @endif
 @if($r->nota)<hr><div style="font-size:7.5px;">{{ $r->nota }}</div>@endif
+@if(!empty($r->reverso))
+    <hr><div style="font-size:7.5px;font-weight:bold;">CONDICIONES</div>
+    <ol style="font-size:7px;margin:2px 0 0;padding-left:12px;">@foreach($r->reverso as $cond)<li>{{ $cond }}</li>@endforeach</ol>
+@endif
 <hr>
 <div class="c">Cajero: {{ $r->usuario }}</div>
 <div class="c">Impreso: {{ now()->format('d/m/Y H:i') }}</div>

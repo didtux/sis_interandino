@@ -74,7 +74,7 @@
                         <td class="text-right">{{ $f->deuda_estimada !== null ? number_format($f->deuda_estimada, 2) : 'sin pagos' }}</td>
                         <td>
                             @puede('pagos-transporte', 'crear')
-                            <a href="{{ route('pagos-transporte.create') }}" class="btn btn-sm btn-outline-success" title="Cobrar"><i class="fas fa-cash-register"></i></a>
+                            <a href="{{ route('pagos-transporte.create', ['est_codigo' => $f->est_codigo]) }}" class="btn btn-sm btn-outline-success" title="Cobrar"><i class="fas fa-cash-register"></i></a>
                             @endpuede
                         </td>
                     </tr>

@@ -272,7 +272,7 @@ class EstudianteController extends Controller
         // Lista negra de observados: hasta ahora sólo se consultaba al inscribir,
         // así que secretaría cargaba la ficha completa y recién ahí se enteraba
         // del bloqueo. Se compara por CI porque el código todavía no existe.
-        if ($obs = $this->observadoBloqueante($request->est_ci)) {
+        if ($obs = $this->observadoBloqueante($request->est_ci, $request->est_nombres, $request->est_apellidos)) {
             return back()->withErrors(['error' =>
                 'ESTUDIANTE OBSERVADO (gestión ' . $obs->obs_gestion . '). Motivo (' . $obs->obs_motivo_tipo . '): ' .
                 $obs->obs_motivo . '. Solo la dirección puede registrarlo.'
@@ -294,9 +294,10 @@ class EstudianteController extends Controller
      * Dirección (Admin / Director General / Directora Académica) puede levantar
      * el bloqueo enviando override_observado=1, igual que en InscripcionController.
      */
-    private function observadoBloqueante(?string $ci)
+    private function observadoBloqueante(?string $ci, ?string $nombres = null, ?string $apellidos = null)
     {
-        $obs = \App\Models\EstudianteObservado::vigentePorCi($ci, (int) gestion_actual());
+        // Por CI o por nombre completo: sin CI cargado, un observado pasaba como nuevo
+        $obs = \App\Models\EstudianteObservado::buscarNuevo($ci, $nombres, $apellidos, (int) gestion_actual());
         if (!$obs) {
             return null;
         }

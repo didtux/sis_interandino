@@ -58,7 +58,12 @@ class PreinscripcionController extends Controller
         }
         $g = Gestion::where('ges_anio', $gestion)->first();
         $yaPre = Preinscripcion::where('ges_anio', $gestion)->vigentes()->whereNotNull('est_codigo')->pluck('est_codigo');
-        $estudiantes = Estudiante::visible()->with('curso')->whereNotIn('est_codigo', $yaPre)
+        // Los observados aparecen aunque estén dados de baja, marcados: antes no
+        // salían en la búsqueda y nada avisaba por qué.
+        $observados = \App\Models\EstudianteObservado::vigentesPorEstudiante($gestion);
+        $estudiantes = Estudiante::with('curso')
+            ->where(fn($q) => $q->where('est_visible', 1)->orWhereIn('est_codigo', $observados->keys()))
+            ->whereNotIn('est_codigo', $yaPre)
             ->orderBy('est_apellidos')->orderBy('est_nombres')->get();
         $cursos = Curso::visible()->ordenado()->get();
         $tarifas = Tarifa::where('ges_anio', $gestion)->whereNotNull('cur_codigo')->pluck('tar_monto_anual', 'cur_codigo');
@@ -66,7 +71,7 @@ class PreinscripcionController extends Controller
         // Reserva que corresponde a cada curso destino (Tarifas → Gestión → Parámetros)
         $reservas = $cursos->mapWithKeys(fn($c) => [$c->cur_codigo => Tarifa::reservaPara($gestion, $c->cur_codigo)]);
         $puedeCambiarMonto = auth()->user()->tieneCapacidad('preinscripcion.cambiar_monto');
-        return view('preinscripciones.create', compact('gestion', 'g', 'estudiantes', 'cursos', 'tarifas', 'descuentos', 'reservas', 'puedeCambiarMonto'));
+        return view('preinscripciones.create', compact('gestion', 'g', 'estudiantes', 'cursos', 'tarifas', 'descuentos', 'reservas', 'puedeCambiarMonto', 'observados'));
     }
 
     /** Datos para el formulario al elegir un alumno antiguo (AJAX). */
@@ -85,9 +90,23 @@ class PreinscripcionController extends Controller
             'observado'      => $c['observado'] ? ['motivo' => $c['observado']->obs_motivo, 'tipo' => $c['observado']->obs_motivo_tipo] : null,
             'puede_override' => auth()->user()->tieneCapacidad('observados.autorizar'),
             'deuda'          => round($c['deuda'], 2),
-            'meses_deuda'    => $c['meses_deuda'],
+            'meses_deuda'    => array_values(array_map(fn($m) => \App\Services\MoraService::MESES[$m] ?? $m, $c['meses_deuda'])),
             'bloquea_mora'   => parametro('preinsc_mora', 'AVISO') === 'BLOQUEO',
+            'puede_con_deuda'=> auth()->user()->tieneCapacidad('preinscripcion.con_deuda'),
             'ya_preinscrito' => optional($c['ya_preinscrito'])->preinsc_codigo,
+        ]);
+    }
+
+    /** Controles de un alumno NUEVO mientras se escriben sus datos (AJAX). */
+    public function controlesNuevo(Request $request)
+    {
+        $gestion = $this->gestionDestino($request) ?? gestion_actual() + 1;
+        $c = (new PreinscripcionService())->controlesNuevo($request->ci, $request->nombres, $request->apellidos, $gestion, ((int) $request->input('excepto')) ?: null);
+        return response()->json([
+            'observado'      => $c['observado'] ? ['motivo' => $c['observado']->obs_motivo, 'tipo' => $c['observado']->obs_motivo_tipo, 'nombre' => $c['observado']->obs_estudiante_nombre] : null,
+            'puede_override' => auth()->user()->tieneCapacidad('observados.autorizar'),
+            'existente'      => $c['existente'] ? trim($c['existente']->est_apellidos . ' ' . $c['existente']->est_nombres) . ' (' . $c['existente']->est_codigo . ')' : null,
+            'duplicado'      => $c['duplicado'] ? $c['duplicado']->preinsc_codigo . ' — ' . $c['duplicado']->nombre_completo : null,
         ]);
     }
 
@@ -135,8 +154,20 @@ class PreinscripcionController extends Controller
             if ($c['observado'] && !($request->boolean('override_observado') && auth()->user()->tieneCapacidad('observados.autorizar'))) {
                 return back()->withErrors(['error' => 'ESTUDIANTE OBSERVADO: ' . $c['observado']->obs_motivo . '. Sólo dirección puede autorizar la pre-inscripción.'])->withInput();
             }
-            if ($c['deuda'] > 0 && parametro('preinsc_mora', 'AVISO') === 'BLOQUEO') {
-                return back()->withErrors(['error' => 'Debe Bs ' . number_format($c['deuda'], 2) . ' de mensualidades ' . gestion_actual() . '. Con la regla del colegio no se puede pre-inscribir hasta regularizar.'])->withInput();
+            if ($c['deuda'] > 0 && parametro('preinsc_mora', 'AVISO') === 'BLOQUEO'
+                && !($request->boolean('override_mora') && auth()->user()->tieneCapacidad('preinscripcion.con_deuda'))) {
+                return back()->withErrors(['error' => 'Debe Bs ' . number_format($c['deuda'], 2) . ' de mensualidades ' . gestion_actual() . ' (hasta noviembre). Con la regla del colegio no se puede pre-inscribir hasta regularizar.'])->withInput();
+            }
+        } else {
+            $c = (new PreinscripcionService())->controlesNuevo($d['pre_ci'] ?? null, $d['pre_nombres'] ?? null, $d['pre_apellidos'] ?? null, $gestion);
+            if ($c['duplicado']) {
+                return back()->withErrors(['error' => 'Ya existe la pre-inscripción ' . $c['duplicado']->preinsc_codigo . ' (' . $c['duplicado']->nombre_completo . ') para ' . $gestion . '. Edítela en lugar de crear otra.'])->withInput();
+            }
+            if ($c['existente']) {
+                return back()->withErrors(['error' => 'Ese CI ya es del estudiante ' . trim($c['existente']->est_apellidos . ' ' . $c['existente']->est_nombres) . '. Pre-inscríbalo como "Alumno del colegio".'])->withInput();
+            }
+            if ($c['observado'] && !($request->boolean('override_observado') && auth()->user()->tieneCapacidad('observados.autorizar'))) {
+                return back()->withErrors(['error' => 'ESTUDIANTE OBSERVADO (' . $c['observado']->obs_estudiante_nombre . '): ' . $c['observado']->obs_motivo . '. Sólo dirección puede autorizar la pre-inscripción.'])->withInput();
             }
         }
 
@@ -203,6 +234,117 @@ class PreinscripcionController extends Controller
         }
         $msg = "Inscripciones creadas: {$ok}.";
         return back()->with($errores ? 'error' : 'success', $msg . ($errores ? ' Con problemas: ' . implode(' | ', array_slice($errores, 0, 5)) : ''));
+    }
+
+    /**
+     * Editar una pre-inscripción vigente. El monto cobrado no se toca (tiene
+     * recibo): para cambiarlo se anula y se registra de nuevo.
+     */
+    public function edit($id)
+    {
+        $pre = Preinscripcion::with('padre', 'estudiante')->findOrFail($id);
+        if (!in_array($pre->preinsc_estado, ['RESERVADA', 'CONFIRMADA', 'AJUSTAR'])) {
+            return redirect()->route('preinscripciones.show', $id)->with('error', 'La pre-inscripción está ' . $pre->preinsc_estado . ' y ya no se puede editar.');
+        }
+        $cursos = Curso::visible()->ordenado()->get();
+        $descuentos = Descuento::vigentePara((int) $pre->ges_anio)->orderBy('desc_nombre')->get();
+        return view('preinscripciones.edit', compact('pre', 'cursos', 'descuentos'));
+    }
+
+    public function update(Request $request, $id)
+    {
+        $pre = Preinscripcion::findOrFail($id);
+        if (!in_array($pre->preinsc_estado, ['RESERVADA', 'CONFIRMADA', 'AJUSTAR'])) {
+            return back()->with('error', 'La pre-inscripción está ' . $pre->preinsc_estado . ' y ya no se puede editar.');
+        }
+        $nuevo = $pre->preinsc_tipo === 'NUEVO';
+        $d = $request->validate([
+            'pre_nombres'        => ($nuevo ? 'required' : 'nullable') . '|max:80',
+            'pre_apellidos'      => ($nuevo ? 'required' : 'nullable') . '|max:80',
+            'pre_ci'             => 'nullable|max:20',
+            'pre_fecha_nac'      => 'nullable|date',
+            'pre_ue_procedencia' => 'nullable|max:120',
+            'padre_nombre'       => 'nullable|max:120',
+            'padre_ci'           => 'nullable|max:20',
+            'cur_destino'        => 'required|exists:colegio_cursos,cur_codigo',
+            'desc_id'            => 'nullable|exists:descuentos,desc_id',
+            'obs'                => 'nullable|max:1000',
+        ]);
+        if ($nuevo) {
+            $c = (new PreinscripcionService())->controlesNuevo($d['pre_ci'] ?? null, $d['pre_nombres'], $d['pre_apellidos'], (int) $pre->ges_anio, $pre->preinsc_id);
+            if ($c['duplicado']) {
+                return back()->withErrors(['error' => 'Esos datos ya están en la pre-inscripción ' . $c['duplicado']->preinsc_codigo . '.'])->withInput();
+            }
+        }
+
+        $tarifa = Tarifa::para((int) $pre->ges_anio, $d['cur_destino']);
+        $montoAnual = $tarifa ? $tarifa->tar_monto_anual : null;
+        $desc = !empty($d['desc_id']) ? Descuento::find($d['desc_id']) : null;
+        $cambios = [
+            'cur_destino'     => $d['cur_destino'],
+            'monto_anual_ref' => $montoAnual,
+            'desc_id'         => $desc->desc_id ?? null,
+            'monto_desc_ref'  => ($desc && $montoAnual) ? $desc->montoSobre($montoAnual) : 0,
+            'preinsc_obs'     => $d['obs'] ?? null,
+        ];
+        if ($nuevo) {
+            $cambios += [
+                'pre_nombres' => $d['pre_nombres'], 'pre_apellidos' => $d['pre_apellidos'], 'pre_ci' => $d['pre_ci'] ?? null,
+                'pre_fecha_nac' => $d['pre_fecha_nac'] ?? null, 'pre_ue_procedencia' => $d['pre_ue_procedencia'] ?? null,
+            ];
+            if (!empty($d['padre_nombre'])) {
+                $cambios['pfam_codigo'] = \App\Models\PadreFamilia::obtenerOCrear($d['padre_nombre'], $d['padre_ci'] ?? null)->pfam_codigo;
+            }
+        }
+        // Si reprobó y se le asigna otro curso, queda confirmada
+        if ($pre->preinsc_estado === 'AJUSTAR' && $d['cur_destino'] !== $pre->cur_destino) $cambios['preinsc_estado'] = 'CONFIRMADA';
+        $pre->update($cambios);
+        return redirect()->route('preinscripciones.show', $pre->preinsc_id)->with('success', 'Pre-inscripción ' . $pre->preinsc_codigo . ' actualizada.');
+    }
+
+    /** Lista imprimible de pre-inscritos por curso de destino, con totales. */
+    public function listadoPdf(Request $request)
+    {
+        $gestion = $this->gestionDestino($request) ?? gestion_actual() + 1;
+        $estados = $request->filled('estado') ? [$request->estado] : ['RESERVADA', 'CONFIRMADA', 'AJUSTAR', 'CONVERTIDA'];
+        $pres = Preinscripcion::with('estudiante', 'cursoOrigen', 'pagos')->where('ges_anio', $gestion)
+            ->whereIn('preinsc_estado', $estados)->get();
+        $cursos = Curso::ordenado()->get()->keyBy('cur_codigo');
+        $porCurso = $pres->sortBy(fn($p) => $p->nombre_completo)->groupBy('cur_destino')
+            ->sortBy(fn($g, $cur) => optional($cursos->get($cur))->cur_orden ?? 999);
+        $config = \App\Models\SistemaConfiguracion::actual();
+        $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('preinscripciones.listado-pdf', compact('gestion', 'porCurso', 'cursos', 'pres', 'config', 'estados'))
+            ->setPaper('letter', 'portrait');
+        return $pdf->stream('preinscritos-' . $gestion . '.pdf');
+    }
+
+    /** Ingresos por pre-inscripción (adelantos cobrados) en un rango de fechas. */
+    public function ingresosPdf(Request $request)
+    {
+        $gestion = $this->gestionDestino($request) ?? gestion_actual() + 1;
+        $desde = $request->input('desde'); $hasta = $request->input('hasta');
+        $pagos = \App\Models\PreinscripcionPago::with('preinscripcion.cursoDestino', 'preinscripcion.estudiante')
+            ->whereHas('preinscripcion', fn($q) => $q->where('ges_anio', $gestion))
+            ->when($desde, fn($q) => $q->whereDate('prepago_fecha', '>=', $desde))
+            ->when($hasta, fn($q) => $q->whereDate('prepago_fecha', '<=', $hasta))
+            ->orderBy('prepago_fecha')->get();
+        $devoluciones = \App\Models\Devolucion::where('origen_tipo', 'RESERVA')->where('dev_estado', 'PAGADA')
+            ->whereIn('recibo_origen', $pagos->pluck('prepago_recibo'))->get();
+        $vig = $pagos->where('prepago_estado', 1);
+        $tot = [
+            'cobrado'   => $vig->sum('prepago_monto'),
+            'efectivo'  => $vig->sum('monto_efectivo'),
+            'qr'        => $vig->sum('monto_qr'),
+            'anulado'   => $pagos->where('prepago_estado', 0)->sum('prepago_monto'),
+            'devuelto'  => $devoluciones->sum('monto_devuelto'),
+            'cantidad'  => $vig->count(),
+        ];
+        $tot['neto'] = $tot['cobrado'] - $tot['devuelto'];
+        $porDia = $vig->groupBy(fn($p) => $p->prepago_fecha->format('Y-m-d'))->map->sum('prepago_monto');
+        $config = \App\Models\SistemaConfiguracion::actual();
+        $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('preinscripciones.ingresos-pdf', compact('gestion', 'pagos', 'tot', 'porDia', 'desde', 'hasta', 'config', 'devoluciones'))
+            ->setPaper('letter', 'portrait');
+        return $pdf->stream('ingresos-preinscripcion-' . $gestion . '.pdf');
     }
 
     public function anular(Request $request, $id)

@@ -102,10 +102,15 @@ Route::middleware(['auth', 'permiso', 'auditoria', 'reportes:600,1024M', 'aviso-
     // Pre-inscripción (reserva de cupo para la gestión siguiente)
     Route::get('preinscripciones', [App\Http\Controllers\PreinscripcionController::class, 'index'])->name('preinscripciones.index');
     Route::get('preinscripciones/create', [App\Http\Controllers\PreinscripcionController::class, 'create'])->name('preinscripciones.create');
+    Route::get('preinscripciones/controles-nuevo', [App\Http\Controllers\PreinscripcionController::class, 'controlesNuevo'])->name('preinscripciones.controles-nuevo');
     Route::get('preinscripciones/controles/{est}', [App\Http\Controllers\PreinscripcionController::class, 'controles'])->name('preinscripciones.controles');
     Route::post('preinscripciones', [App\Http\Controllers\PreinscripcionController::class, 'store'])->name('preinscripciones.store');
     Route::post('preinscripciones/convertir-confirmadas', [App\Http\Controllers\PreinscripcionController::class, 'convertirConfirmadas'])->name('preinscripciones.convertir-confirmadas');
+    Route::get('preinscripciones/listado-pdf', [App\Http\Controllers\PreinscripcionController::class, 'listadoPdf'])->name('preinscripciones.listado-pdf');
+    Route::get('preinscripciones/ingresos-pdf', [App\Http\Controllers\PreinscripcionController::class, 'ingresosPdf'])->name('preinscripciones.ingresos-pdf');
     Route::get('preinscripciones/{id}', [App\Http\Controllers\PreinscripcionController::class, 'show'])->name('preinscripciones.show');
+    Route::get('preinscripciones/{id}/edit', [App\Http\Controllers\PreinscripcionController::class, 'edit'])->name('preinscripciones.edit');
+    Route::put('preinscripciones/{id}', [App\Http\Controllers\PreinscripcionController::class, 'update'])->name('preinscripciones.update');
     Route::put('preinscripciones/{id}/destino', [App\Http\Controllers\PreinscripcionController::class, 'cambiarDestino'])->name('preinscripciones.destino');
     Route::post('preinscripciones/{id}/convertir', [App\Http\Controllers\PreinscripcionController::class, 'convertir'])->name('preinscripciones.convertir');
     Route::post('preinscripciones/{id}/anular', [App\Http\Controllers\PreinscripcionController::class, 'anular'])->name('preinscripciones.anular');
@@ -172,6 +177,7 @@ Route::middleware(['auth', 'permiso', 'auditoria', 'reportes:600,1024M', 'aviso-
     Route::get('asistencias/curso/{curso}', [App\Http\Controllers\AsistenciaController::class, 'porCurso'])->name('asistencias.por-curso');
     Route::post('asistencias/registrar-masivo', [App\Http\Controllers\AsistenciaController::class, 'registrarMasivo'])->name('asistencias.registrar-masivo');
     Route::get('api/estudiantes-por-curso/{curso}', [App\Http\Controllers\AsistenciaController::class, 'estudiantesPorCurso']);
+    Route::get('asistencias-reporte-mensual-registro', [App\Http\Controllers\AsistenciaController::class, 'reporteMensualRegistro'])->name('asistencias.reporte-mensual-registro');
     Route::get('asistencias-reporte-trimestral', [App\Http\Controllers\AsistenciaController::class, 'reporteTrimestral'])->name('asistencias.reporte-trimestral');
     Route::get('asistencias-reporte-anual', [App\Http\Controllers\AsistenciaController::class, 'reporteAnual'])->name('asistencias.reporte-anual');
     Route::get('asistencias-reporte-mensual-semanas', [App\Http\Controllers\AsistenciaController::class, 'reporteMensualSemanas'])->name('asistencias.reporte-mensual-semanas');
@@ -192,6 +198,9 @@ Route::middleware(['auth', 'permiso', 'auditoria', 'reportes:600,1024M', 'aviso-
     // Notas
     Route::get('notas', [App\Http\Controllers\NotaController::class, 'index'])->name('notas.index');
     Route::get('notas/rendimiento', [App\Http\Controllers\NotaController::class, 'rendimiento'])->name('notas.rendimiento');
+    Route::get('notas/centralizador-docente', [App\Http\Controllers\CentralizadorDocenteController::class, 'index'])->name('notas.centralizador-docente');
+    Route::get('notas/centralizador-docente/pdf', [App\Http\Controllers\CentralizadorDocenteController::class, 'pdf'])->name('notas.centralizador-docente.pdf');
+    Route::get('notas/centralizador-docente/excel', [App\Http\Controllers\CentralizadorDocenteController::class, 'excel'])->name('notas.centralizador-docente.excel');
     Route::get('notas/centralizador-anual', [App\Http\Controllers\NotaReporteController::class, 'centralizadorAnual'])->name('notas.centralizador-anual');
     Route::get('notas/cuadro-honor', [App\Http\Controllers\NotaReporteController::class, 'cuadroHonor'])->name('notas.cuadro-honor');
     Route::get('notas/top3-cursos', [App\Http\Controllers\NotaReporteController::class, 'top3PorCurso'])->name('notas.top3-cursos');
@@ -224,6 +233,7 @@ Route::middleware(['auth', 'permiso', 'auditoria', 'reportes:600,1024M', 'aviso-
     Route::get('observados', [App\Http\Controllers\EstudianteObservadoController::class, 'index'])->name('observados.index');
     Route::post('observados', [App\Http\Controllers\EstudianteObservadoController::class, 'store'])->name('observados.store');
     Route::post('observados/{id}/liberar', [App\Http\Controllers\EstudianteObservadoController::class, 'liberar'])->name('observados.liberar');
+    Route::get('observados/{id}/constancia-pdf', [App\Http\Controllers\EstudianteObservadoController::class, 'constanciaPdf'])->name('observados.constancia');
     Route::get('observados/reporte-pdf', [App\Http\Controllers\EstudianteObservadoController::class, 'reportePdf'])->name('observados.reporte-pdf');
 
     // ── Alerta Parcial (Advertencia primer trimestre) ──

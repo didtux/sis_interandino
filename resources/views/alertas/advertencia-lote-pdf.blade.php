@@ -22,6 +22,7 @@
     table.mat td { border:1px solid #777; padding:3px 4px; font-size:8.5px; font-weight:bold; text-transform:uppercase; width:20%; height:16px; }
     td.rep-doc { background:#f6a623; color:#000; }      /* naranja = docente */
     td.rep-dir { background:#f48fb1; color:#000; }       /* rosa = dirección */
+    td.rep-ambos { background:#f48fb1; color:#000; border:3px solid #f6a623 !important; } /* los dos */
     .aviso { border:1px solid #000; padding:5px 7px; font-size:8.5px; line-height:1.3; margin-bottom:4px; }
     .firma { text-align:right; margin-top:34px; font-size:9px; }
     .firma .l { display:inline-block; border-top:1px solid #000; min-width:200px; text-align:center; padding-top:1px; }
@@ -71,7 +72,7 @@
                 <tr>
                     @foreach($chunk as $m)
                         @php $tipo = $marcas[$m->mat_codigo] ?? null; @endphp
-                        <td class="{{ $tipo === 'director' ? 'rep-dir' : ($tipo === 'docente' ? 'rep-doc' : '') }}">
+                        <td class="{{ $tipo === 'ambos' ? 'rep-ambos' : ($tipo === 'director' ? 'rep-dir' : ($tipo === 'docente' ? 'rep-doc' : '')) }}">
                             {{ mb_strtoupper($m->mat_nombre, 'UTF-8') }}
                         </td>
                     @endforeach

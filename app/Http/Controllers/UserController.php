@@ -65,10 +65,19 @@ class UserController extends Controller
             'us_apellidos' => $request->us_apellidos,
             'us_user' => $request->us_user,
             'us_pass' => Hash::make($request->us_pass),
-            'us_visible' => 1
+            'us_visible' => 1,
+            // Rol de escaneo: el usuario entra directo a la app de escaneo (APK)
+            'us_entidad_tipo' => $this->esRolEscaneo($request->rol_id) ? 'escaneo' : null,
         ]);
 
         return redirect()->route('usuarios.index')->with('success', 'Usuario creado exitosamente');
+    }
+
+    /** Roles de la app de escaneo de asistencia ("Encargado Escaneo"). */
+    private function esRolEscaneo($rolId): bool
+    {
+        return \Illuminate\Support\Facades\DB::table('rol_roles')->where('rol_id', (int) $rolId)
+            ->where('rol_nombre', 'like', '%scaneo%')->exists();
     }
 
     public function show(User $usuario)
@@ -102,6 +111,12 @@ class UserController extends Controller
             'us_user' => $request->us_user,
             'us_visible' => $request->has('us_visible') ? 1 : 0
         ];
+        // Pasar a / salir del rol de escaneo cambia a dónde entra (sin tocar docentes, padres ni choferes)
+        if ($this->esRolEscaneo($request->rol_id)) {
+            $data['us_entidad_tipo'] = 'escaneo';
+        } elseif ($usuario->us_entidad_tipo === 'escaneo') {
+            $data['us_entidad_tipo'] = null;
+        }
 
         if ($request->filled('us_pass')) {
             $data['us_pass'] = Hash::make($request->us_pass);

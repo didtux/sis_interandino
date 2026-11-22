@@ -159,13 +159,14 @@
     @endphp
 
     @foreach($datosReporte as $index => $dato)
-        @if($index > 0 && $index % 3 == 0)
-            <div class="page-break"></div>
-        @endif
-
-        <div class="ruta-header">
+        @php
+            // "BUS 1" ya trae la palabra: antes salía "BUS Nº BUS 1"
+            $bus = $dato['bus_numero'] ? (stripos($dato['bus_numero'], 'bus') === 0 ? strtoupper($dato['bus_numero']) : 'BUS Nº ' . $dato['bus_numero']) : '';
+        @endphp
+        {{-- Cada ruta entera en una hoja, sin cortes fijos cada 3 (dejaba hojas medio vacías) --}}
+        <div class="ruta-header" style="page-break-inside:avoid;">
             {{ $dato['ruta'] }}
-            @if($dato['bus_numero']) - BUS Nº {{ $dato['bus_numero'] }} @endif
+            @if($bus) - {{ $bus }} @endif
         </div>
 
         <table>
@@ -184,7 +185,7 @@
                 <tr>
                     <td>{{ $index + 1 }}</td>
                     <td class="text-left">Sr. {{ $dato['chofer'] }}</td>
-                    <td>@if($dato['bus_numero']) BUS Nº {{ $dato['bus_numero'] }} @else - @endif</td>
+                    <td>{{ $bus ?: '-' }}</td>
                     @for($mes = $mesInicio; $mes <= $mesFin; $mes++)
                         <td class="text-right">
                             @if(($dato['meses'][$mes] ?? 0) > 0)

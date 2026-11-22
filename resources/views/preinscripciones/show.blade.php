@@ -24,7 +24,14 @@
             <div class="card modern-card">
                 <div class="card-header d-flex justify-content-between align-items-center">
                     <h4 class="mb-0">Pre-inscripción {{ $pre->preinsc_codigo }}</h4>
-                    <span class="badge badge-{{ $ec }} p-2">{{ $et }}</span>
+                    <span>
+                        @if($vigente)
+                            @puede('preinscripciones', 'editar')
+                                <a href="{{ route('preinscripciones.edit', $pre->preinsc_id) }}" class="btn btn-sm btn-warning mr-1"><i class="fas fa-edit mr-1"></i>Editar</a>
+                            @endpuede
+                        @endif
+                        <span class="badge badge-{{ $ec }} p-2">{{ $et }}</span>
+                    </span>
                 </div>
                 <div class="card-body">
                     <dl class="row mb-0">

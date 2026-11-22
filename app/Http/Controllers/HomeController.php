@@ -50,6 +50,12 @@ class HomeController extends Controller
             return redirect()->route('padre-portal.dashboard');
         }
 
+        // Roles con "Ver" en el módulo Dashboard: el mismo dashboard del
+        // administrador (cifras del colegio). Se da o se quita en Roles.
+        if ($user->tienePermiso('home', 'perm_ver')) {
+            return $this->dashboardAdmin();
+        }
+
         // Otros roles: dashboard basado en permisos
         return $this->dashboardPorPermisos($user);
     }

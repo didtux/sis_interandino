@@ -2,6 +2,7 @@
 
 @section('content')
 <div class="section-body">
+    @include('transporte._pestanas-flota')
     <div class="row">
         <div class="col-12">
             <div class="card">

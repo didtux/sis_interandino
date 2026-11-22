@@ -29,7 +29,7 @@
                             <option value="">Buscar por apellido, nombre o CI…</option>
                             @foreach($estudiantes as $e)
                                 <option value="{{ $e->est_codigo }}" {{ old('est_codigo') === $e->est_codigo ? 'selected' : '' }}>
-                                    {{ $e->est_apellidos }} {{ $e->est_nombres }} — {{ optional($e->curso)->cur_nombre }} {{ $e->est_ci ? '· CI ' . $e->est_ci : '' }}
+                                    {{ isset($observados[$e->est_codigo]) ? '⚠ OBSERVADO · ' : '' }}{{ $e->est_apellidos }} {{ $e->est_nombres }} — {{ optional($e->curso)->cur_nombre }} {{ $e->est_ci ? '· CI ' . $e->est_ci : '' }}{{ $e->est_visible ? '' : ' (dado de baja)' }}
                                 </option>
                             @endforeach
                         </select>
@@ -50,6 +50,7 @@
                         <div class="col-md-5 form-group"><label>Padre / tutor *</label><input type="text" name="padre_nombre" class="form-control" value="{{ old('padre_nombre') }}"></div>
                         <div class="col-md-3 form-group"><label>CI del padre</label><input type="text" name="padre_ci" class="form-control" value="{{ old('padre_ci') }}" placeholder="si ya existe, se reutiliza"></div>
                     </div>
+                    <div id="infoNuevo" class="mb-2"></div>
                     <div class="alert alert-light border small">La ficha del alumno se crea al activar la gestión {{ $gestion }}; hasta entonces no aparece en las listas de este año.</div>
                 </div>
 
@@ -105,6 +106,10 @@
                     <input type="checkbox" class="custom-control-input" id="override" name="override_observado" value="1">
                     <label class="custom-control-label text-danger" for="override">Autorizo la pre-inscripción de este estudiante observado</label>
                 </div>
+                <div id="overrideMoraBox" class="custom-control custom-checkbox mb-3" style="display:none;">
+                    <input type="checkbox" class="custom-control-input" id="overrideMora" name="override_mora" value="1">
+                    <label class="custom-control-label text-danger" for="overrideMora">Autorizo la pre-inscripción aunque deba mensualidades</label>
+                </div>
                 <button class="btn btn-primary-modern" id="btnGuardar"><i class="fas fa-save mr-1"></i>Registrar y emitir recibo</button>
                 <a href="{{ route('preinscripciones.index', ['gestion' => $gestion]) }}" class="btn btn-secondary">Volver</a>
             </form>
@@ -121,8 +126,9 @@ $(function () {
     function mostrarTipo() {
         $('#bloqueAntiguo').toggle(tipo() === 'ANTIGUO');
         $('#bloqueNuevo').toggle(tipo() === 'NUEVO');
-        $('#overrideBox').hide();
+        $('#overrideBox, #overrideMoraBox').hide();
         $('#btnGuardar').prop('disabled', false);
+        if (tipo() === 'NUEVO') verificarNuevo();
     }
     $('input[name=tipo]').on('change', mostrarTipo); mostrarTipo();
 
@@ -150,15 +156,18 @@ $(function () {
     // Alumno antiguo: curso sugerido, mora y lista de observados.
     $('#estSelect').on('change', function () {
         var est = $(this).val(); var $i = $('#infoAntiguo');
-        $('#overrideBox').hide(); $('#btnGuardar').prop('disabled', false);
+        $('#overrideBox, #overrideMoraBox').hide(); $('#btnGuardar').prop('disabled', false);
         if (!est) { $i.hide(); return; }
         $.get('{{ url('preinscripciones/controles') }}/' + est, { gestion: {{ $gestion }} }, function (d) {
             var h = '<div class="border rounded p-2 bg-light small">Curso actual: <strong>' + (d.curso_actual || '—') + '</strong>';
             if (d.egresa) h += ' <span class="badge badge-dark">ÚLTIMO GRADO: egresa</span>';
             h += '</div>';
             if (d.ya_preinscrito) { h += '<div class="alert alert-danger mt-2 mb-0">Ya tiene la pre-inscripción ' + d.ya_preinscrito + '.</div>'; $('#btnGuardar').prop('disabled', true); }
-            if (d.deuda > 0) h += '<div class="alert alert-' + (d.bloquea_mora ? 'danger' : 'warning') + ' mt-2 mb-0">Debe Bs ' + d.deuda.toFixed(2) + ' de mensualidades (' + d.meses_deuda.length + ' mes/es).' + (d.bloquea_mora ? ' La regla del colegio no permite pre-inscribir.' : '') + '</div>';
-            if (d.bloquea_mora && d.deuda > 0) $('#btnGuardar').prop('disabled', true);
+            // Deuda de todo el año (hasta noviembre), con los meses
+            if (d.deuda > 0) h += '<div class="alert alert-' + (d.bloquea_mora ? 'danger' : 'warning') + ' mt-2 mb-0">Debe <strong>Bs ' + d.deuda.toFixed(2) + '</strong> de mensualidades hasta noviembre (' + d.meses_deuda.length + ' mes/es: ' + d.meses_deuda.join(', ') + ').' + (d.bloquea_mora ? ' Debe pagarlas en caja antes de pre-inscribir.' : '') + '</div>';
+            if (d.bloquea_mora && d.deuda > 0) {
+                if (d.puede_con_deuda) $('#overrideMoraBox').show(); else $('#btnGuardar').prop('disabled', true);
+            }
             if (d.observado) {
                 h += '<div class="alert alert-danger mt-2 mb-0"><strong>ESTUDIANTE OBSERVADO</strong> (' + d.observado.tipo + '): ' + d.observado.motivo + '</div>';
                 if (d.puede_override) $('#overrideBox').show(); else $('#btnGuardar').prop('disabled', true);
@@ -168,6 +177,33 @@ $(function () {
         });
     });
     if ($('#estSelect').val()) $('#estSelect').trigger('change');
+
+    // Alumno nuevo: observados, alumnos existentes y pre-inscripciones repetidas
+    var tNuevo;
+    function verificarNuevo() {
+        var datos = { gestion: {{ $gestion }}, ci: $('input[name=pre_ci]').val(), nombres: $('input[name=pre_nombres]').val(), apellidos: $('input[name=pre_apellidos]').val() };
+        if (!datos.ci && !(datos.nombres && datos.apellidos)) { $('#infoNuevo').empty(); return; }
+        $.get('{{ route('preinscripciones.controles-nuevo') }}', datos, function (d) {
+            var h = '', bloquear = false;
+            $('#overrideBox').hide();
+            if (d.duplicado) { h += '<div class="alert alert-danger mb-2">Ya está pre-inscrito: <strong>' + d.duplicado + '</strong>.</div>'; bloquear = true; }
+            if (d.existente) { h += '<div class="alert alert-danger mb-2">Ese CI es de <strong>' + d.existente + '</strong>, alumno del colegio. Use "Alumno del colegio".</div>'; bloquear = true; }
+            if (d.observado) {
+                h += '<div class="alert alert-danger mb-2"><strong>ESTUDIANTE OBSERVADO</strong> (' + d.observado.nombre + ', ' + d.observado.tipo + '): ' + d.observado.motivo + '</div>';
+                if (d.puede_override) $('#overrideBox').show(); else bloquear = true;
+            }
+            $('#infoNuevo').html(h);
+            $('#btnGuardar').prop('disabled', bloquear);
+        });
+    }
+    $('input[name=pre_ci], input[name=pre_nombres], input[name=pre_apellidos]').on('input', function () {
+        clearTimeout(tNuevo); tNuevo = setTimeout(verificarNuevo, 500);
+    });
+
+    // Un solo envío: el doble clic creaba dos pre-inscripciones
+    $('#btnGuardar').closest('form').on('submit', function () {
+        $('#btnGuardar').prop('disabled', true).html('<i class="fas fa-spinner fa-spin mr-1"></i>Registrando…');
+    });
 });
 </script>
 @endsection

@@ -292,6 +292,9 @@ setInterval(function () {
     <ul class="collapse {{ Request::is('notas*') || Request::is('asistencia-clases*') ? 'show' : '' }}" id="notasMenu">
         <li><a href="{{ route('notas.index') }}"><i class="fas fa-clipboard-list"></i> Calificaciones</a></li>
         <li><a href="{{ route('alertas.matriz') }}"><i class="fas fa-triangle-exclamation"></i> Advertencia Parcial</a></li>
+        @if($esAdmin || $user->us_entidad_tipo === 'docente' || $user->tieneCapacidad('notas.reportes'))
+        <li><a href="{{ route('notas.centralizador-docente') }}"><i class="fas fa-table"></i> Centralizador docente</a></li>
+        @endif
         @if($esAdmin || $user->tieneAccesoModulo('notas.rendimiento'))
         <li><a href="{{ route('notas.rendimiento') }}"><i class="fas fa-chart-line"></i> Rendimiento</a></li>
         @endif
@@ -424,12 +427,11 @@ setInterval(function () {
         <i class="fas fa-bus"></i><span>Transporte</span>
     </a>
     <ul class="collapse {{ Request::is('vehiculos*') || Request::is('choferes*') || Request::is('rutas*') || Request::is('asignaciones-transporte*') || Request::is('pagos-transporte*') || Request::is('estudiantes-rutas*') ? 'show' : '' }}" id="transporteMenu">
-        @if($esAdmin || $user->tieneAccesoModulo('vehiculos'))
-        <li><a href="{{ route('vehiculos.index') }}"><i class="fas fa-car"></i> Vehículos</a></li>
-        @endif
+        {{-- Choferes y vehículos: un solo módulo con pestañas (resumen, choferes, vehículos) --}}
         @if($esAdmin || $user->tieneAccesoModulo('choferes'))
-        <li><a href="{{ route('choferes.flota') }}"><i class="fas fa-bus-alt"></i> Choferes y buses</a></li>
-        <li><a href="{{ route('choferes.index') }}"><i class="fas fa-id-card"></i> Choferes</a></li>
+        <li><a href="{{ route('choferes.flota') }}"><i class="fas fa-bus-alt"></i> Choferes y vehículos</a></li>
+        @elseif($user->tieneAccesoModulo('vehiculos'))
+        <li><a href="{{ route('vehiculos.index') }}"><i class="fas fa-bus-alt"></i> Choferes y vehículos</a></li>
         @endif
         @if($esAdmin || $user->tieneAccesoModulo('rutas'))
         <li><a href="{{ route('rutas.index') }}"><i class="fas fa-route"></i> Rutas</a></li>

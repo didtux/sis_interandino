@@ -15,7 +15,7 @@
     .codigo { float:right; border:1px solid #000; padding:6px 14px; font-size:18px; font-weight:bold; }
     .meta { margin:6px 0; font-size:11px; }
     .nota-ind { font-size:9px; margin:6px 0 10px; }
-    table.sec { width:100%; border-collapse:collapse; margin-bottom:8px; }
+    table.sec { width:100%; border-collapse:collapse; margin-bottom:8px; page-break-inside:avoid; }
     table.sec td { border:1px solid #000; height:22px; text-align:center; font-size:10px; }
     td.lbl { width:90px; font-weight:bold; background:#dbe5f1; font-size:9px; line-height:1.1; }
     /* Naranja = el docente reporto a ese estudiante en la advertencia parcial,
@@ -62,6 +62,10 @@
 </div>
 
 @php $maxCols = 20; @endphp
+{{-- Con muchos cursos las filas se achican para que entre en 1–2 hojas sin partir un curso --}}
+@if(count($filas) > 10)
+    <style>table.sec td { height: {{ count($filas) > 18 ? 16 : 19 }}px; font-size: 9px; } table.sec { margin-bottom: 5px; } .cierre { margin-top: 30px; }</style>
+@endif
 @forelse($filas as $fila)
     @php
         $cant = max(1, (int) $fila['cantidad']);

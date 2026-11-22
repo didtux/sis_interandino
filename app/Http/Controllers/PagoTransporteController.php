@@ -140,6 +140,9 @@ class PagoTransporteController extends Controller
             $mesesPagados = $mora->mesesPagados($pagos);
             $totalPagado = $pagos->sum('tpago_monto');
             $ultimaVigencia = $pagos->isNotEmpty() ? Carbon::parse($pagos->max('tpago_fecha_fin')) : null;
+            // Monto sugerido: la última cuota cobrada (los pagos viejos por período se dividen por sus meses)
+            $ultimo = $pagos->sortBy('tpago_fecha_inicio')->last();
+            $ultimoMonto = $ultimo ? round($ultimo->tpago_monto / PagoTransporte::mesesQueCubre($ultimo->tpago_cuota_nro, $ultimo->tpago_tipo), 2) : 0;
 
             $historial = $pagos->map(function($p) {
                 return [
@@ -162,6 +165,7 @@ class PagoTransporteController extends Controller
                 'meses_pagados' => $mesesPagados,
                 'total_pagado' => $totalPagado,
                 'ultima_vigencia' => $ultimaVigencia ? $ultimaVigencia->format('Y-m-d') : null,
+                'ultimo_monto' => $ultimoMonto,
                 'historial' => $historial,
                 'padres' => $est->padres->pluck('pfam_codigo')->toArray(),
                 'suspendido' => $suspendido,
@@ -210,6 +214,41 @@ class PagoTransporteController extends Controller
         if (empty($estudiantesInput)) {
             return back()->withErrors(['error' => 'Debe seleccionar al menos un estudiante.'])->withInput();
         }
+        $request->validate([
+            'tpago_metodo'          => 'nullable|in:EFECTIVO,QR,MIXTO',
+            'tpago_monto_efectivo'  => 'nullable|numeric|min:0',
+            'tpago_monto_qr'        => 'nullable|numeric|min:0',
+            'tpago_transferencia_nro' => 'nullable|max:40',
+            'tpago_comprobante'     => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:5120',
+        ]);
+
+        // Monto de cada cuota: el mismo para todas o uno por cuota (pagos variables)
+        $cuotasPorEst = [];
+        $totalGeneral = 0;
+        foreach ($estudiantesInput as $k => $estData) {
+            $n = max(0, (int) ($estData['meses_pagar'] ?? 0));
+            $montos = [];
+            for ($i = 0; $i < $n; $i++) {
+                $montos[] = round((float) ($estData['montos'][$i] ?? $estData['monto_mensual'] ?? 0), 2);
+            }
+            $cuotasPorEst[$k] = $montos;
+            $totalGeneral += array_sum($montos);
+        }
+
+        // Forma de pago, igual que en mensualidades
+        $metodo = $request->input('tpago_metodo', 'EFECTIVO') ?: 'EFECTIVO';
+        $efRatio = 1.0;
+        if ($metodo === 'QR') {
+            $efRatio = 0.0;
+        } elseif ($metodo === 'MIXTO') {
+            $ef = round((float) $request->tpago_monto_efectivo, 2);
+            $qr = round((float) $request->tpago_monto_qr, 2);
+            if (abs($ef + $qr - $totalGeneral) > 0.5) {
+                return back()->withErrors(['error' => "En pago MIXTO, efectivo ({$ef}) + QR ({$qr}) debe ser igual al total (" . number_format($totalGeneral, 2) . ').'])->withInput();
+            }
+            $efRatio = $totalGeneral > 0 ? $ef / $totalGeneral : 1.0;
+        }
+        $comprobante = $request->hasFile('tpago_comprobante') ? $request->file('tpago_comprobante')->store('transporte/comprobantes', 'public') : null;
 
         // Un solo código para toda la transacción (solo formato TPAGO00000)
         $ultimo = PagoTransporte::whereRaw("tpago_codigo REGEXP '^TPAGO[0-9]{5}$'")->max('tpago_codigo');
@@ -218,16 +257,13 @@ class PagoTransporteController extends Controller
 
         $mesesNombre = ['', 'Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
 
-        foreach ($estudiantesInput as $estData) {
+        foreach ($estudiantesInput as $k => $estData) {
             $estCodigo = $estData['est_codigo'];
             $mesesPagar = intval($estData['meses_pagar']);   // cantidad de cuotas a pagar
-            $montoMensual = floatval($estData['monto_mensual']);
 
-            // Cuotas ya pagadas (vigentes) → la numeración continúa desde ahí
-            // (así se cubren las cuotas en mora anteriores con su número correcto).
-            $cuotasPagadas = PagoTransporte::where('est_codigo', $estCodigo)
-                ->where('tpago_estado', '!=', 'cancelado')
-                ->whereNotNull('tpago_cuota_nro')->max('tpago_cuota_nro') ?? 0;
+            // Cuotas ya pagadas en el año (también los pagos viejos por período)
+            // → la numeración continúa desde ahí.
+            $cuotasPagadas = PagoTransporte::cuotasPagadas($estCodigo, (int) Carbon::parse($request->tpago_fecha_pago ?? now())->year);
 
             $ultimaVigencia = $estData['ultima_vigencia'] ?? null;
             $fechaBase = $ultimaVigencia
@@ -247,7 +283,12 @@ class PagoTransporteController extends Controller
                     'tpago_tipo'             => PagoTransporte::etiquetaCuota($cuotaNro),
                     'tpago_cuota_nro'        => $cuotaNro,
                     'tpago_mes'              => $mesCubierto,
-                    'tpago_monto'            => $montoMensual,
+                    'tpago_monto'            => $cuotasPorEst[$k][$i],
+                    'tpago_metodo'           => $metodo,
+                    'tpago_monto_efectivo'   => round($cuotasPorEst[$k][$i] * $efRatio, 2),
+                    'tpago_monto_qr'         => round($cuotasPorEst[$k][$i] * (1 - $efRatio), 2),
+                    'tpago_transferencia_nro'=> $request->tpago_transferencia_nro,
+                    'tpago_comprobante'      => $comprobante,
                     'tpago_fecha_pago'       => $request->tpago_fecha_pago ?? now()->toDateString(),
                     'tpago_fecha_inicio'     => $iniCuota,
                     'tpago_fecha_fin'        => $finCuota,
@@ -424,6 +465,8 @@ class PagoTransporteController extends Controller
             ];
         }
 
-        return view('transporte.pagos.reporte-ingresos', compact('datosReporte', 'mesInicio', 'mesFin', 'gestion', 'meses'));
+        // Sale en PDF para imprimir (antes era una página web sin formato de hoja)
+        return \Barryvdh\DomPDF\Facade\Pdf::loadView('transporte.pagos.reporte-ingresos', compact('datosReporte', 'mesInicio', 'mesFin', 'gestion', 'meses'))
+            ->setPaper('letter', 'landscape')->stream('ingresos-transporte-' . $gestion . '.pdf');
     }
 }

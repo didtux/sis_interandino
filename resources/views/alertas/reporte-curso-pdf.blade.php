@@ -14,6 +14,7 @@ th{background:#e8e8e8;}
 .nombre{text-align:left;font-weight:600;}
 .tag-doc{background:#f39c12;color:#fff;padding:1px 4px;border-radius:2px;font-size:8px;font-weight:bold;margin-right:2px;}
 .tag-dir{background:#e91e63;color:#fff;padding:1px 4px;border-radius:2px;font-size:8px;font-weight:bold;margin-right:2px;}
+.tag-ambos{background:#e91e63;color:#fff;padding:0 3px;border:2px solid #f39c12;border-radius:2px;font-size:8px;font-weight:bold;margin-right:2px;}
 .felicit{color:#27ae60;font-weight:bold;font-style:italic;}
 /* Mismo tratamiento que los PDF de notas: fila roja y badge RETIRADO. */
 .fila-ret{background:#ffe6e6;}
@@ -46,6 +47,7 @@ th{background:#e8e8e8;}
 <div class="legend">
     <span style="background:#f39c12;">NARANJA = Docente</span>
     <span style="background:#e91e63;">ROSA = Dirección (oficial al padre)</span>
+    <span style="background:#e91e63;border:2px solid #f39c12;">ROSA CON BORDE NARANJA = Docente y Dirección</span>
     <span class="felicit" style="background:#27ae60;">FELICITACIONES = Sin observación</span>
 </div>
 
@@ -74,7 +76,9 @@ th{background:#e8e8e8;}
                         <span class="felicit">FELICITACIONES</span>
                     @else
                         @foreach($mats as $matCod => $info)
-                            @if($info['director'])
+                            @if($info['director'] && $info['docente'])
+                                <span class="tag-ambos">{{ $info['nombre'] ?? $matCod }}</span>
+                            @elseif($info['director'])
                                 <span class="tag-dir">{{ $info['nombre'] ?? $matCod }}</span>
                             @elseif($info['docente'])
                                 <span class="tag-doc">{{ $info['nombre'] ?? $matCod }}</span>

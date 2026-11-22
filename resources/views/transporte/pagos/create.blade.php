@@ -33,7 +33,7 @@
                         </div>
                     @endif
 
-                    <form action="{{ route('pagos-transporte.store') }}" method="POST" id="formPago">
+                    <form action="{{ route('pagos-transporte.store') }}" method="POST" id="formPago" enctype="multipart/form-data">
                         @csrf
 
                         {{-- PASO 1: Seleccionar padre --}}
@@ -118,6 +118,34 @@
                             </div>
 
                             <div id="paneles-detalle"></div>
+
+                            {{-- Forma de pago, igual que en mensualidades --}}
+                            <div class="row mt-3">
+                                <div class="col-md-3 form-group">
+                                    <label>Forma de pago</label>
+                                    <select name="tpago_metodo" id="tpago_metodo" class="form-control">
+                                        <option value="EFECTIVO">Efectivo</option>
+                                        <option value="QR">QR / transferencia</option>
+                                        <option value="MIXTO">Mixto (efectivo + QR)</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-2 form-group t-mixto" style="display:none;">
+                                    <label>Efectivo (Bs)</label>
+                                    <input type="number" step="0.01" min="0" name="tpago_monto_efectivo" class="form-control">
+                                </div>
+                                <div class="col-md-2 form-group t-mixto" style="display:none;">
+                                    <label>QR (Bs)</label>
+                                    <input type="number" step="0.01" min="0" name="tpago_monto_qr" class="form-control">
+                                </div>
+                                <div class="col-md-2 form-group t-qr" style="display:none;">
+                                    <label>N° de transferencia</label>
+                                    <input type="text" name="tpago_transferencia_nro" class="form-control" maxlength="40">
+                                </div>
+                                <div class="col-md-3 form-group t-qr" style="display:none;">
+                                    <label>Comprobante</label>
+                                    <input type="file" name="tpago_comprobante" class="form-control-file" accept="image/*,.pdf">
+                                </div>
+                            </div>
 
                             <div class="row mt-3">
                                 <div class="col-md-12">
@@ -220,9 +248,28 @@ $(document).ready(function() {
         $('#est-select-otro').val('').trigger('change');
     });
 
+    $('#tpago_metodo').on('change', function () {
+        var m = $(this).val();
+        $('.t-mixto').toggle(m === 'MIXTO'); $('.t-qr').toggle(m !== 'EFECTIVO');
+    });
+
     $('#checkAll').on('change', function() {
         $('.check-estudiante').prop('checked', $(this).is(':checked')).trigger('change');
     });
+
+    // Desde Mora de transporte (?est_codigo=): carga al padre con sus hijos y
+    // deja marcado al estudiante; si no tiene padre, entra por "Otro".
+    var estPre = @json(request('est_codigo'));
+    if (estPre && estudiantesData[estPre]) {
+        var e = estudiantesData[estPre];
+        if (e.padres && e.padres.length) {
+            $('#padre-select').val(e.padres[0]).trigger('change');
+        } else {
+            $('#checkOtroPadre').prop('checked', true).trigger('change');
+            agregarFilaEstudiante(e);
+        }
+        $('.check-estudiante[data-est="' + estPre + '"]').prop('checked', true).trigger('change');
+    }
 });
 
 function limpiarTabla() {
@@ -291,7 +338,10 @@ function agregarFilaEstudiante(est) {
     var infoDisp = maxCuotas + ' disponible' + (maxCuotas !== 1 ? 's' : '');
     if (mesesVencidos > 0) infoDisp += ' <span class="text-danger">(' + mesesVencidos + ' en mora)</span>';
     row += '</select><small class="text-muted">' + infoDisp + '</small></td>' +
-        '<td><input type="number" name="estudiantes[' + idx + '][monto_mensual]" class="form-control form-control-sm monto-mensual" data-idx="' + idx + '" step="0.01" min="0" value="0" disabled></td>' +
+        '<td><input type="number" name="estudiantes[' + idx + '][monto_mensual]" class="form-control form-control-sm monto-mensual" data-idx="' + idx + '" step="0.01" min="0" value="' + (est.ultimo_monto || 0) + '" disabled>' +
+            (est.ultimo_monto ? '<small class="text-muted">última cuota</small>' : '') +
+            '<a href="#" class="small d-block toggle-variables" data-idx="' + idx + '">montos distintos por cuota</a>' +
+            '<div class="montos-variables" data-idx="' + idx + '" style="display:none;"></div></td>' +
         '<td class="subtotal-cell"><strong>Bs. 0.00</strong></td>' +
         '</tr>';
 
@@ -310,7 +360,14 @@ function agregarFilaEstudiante(est) {
         });
         recalcular();
     });
-    $row.find('.meses-select, .monto-mensual').on('change input', function() { recalcular(); });
+    $row.find('.meses-select, .monto-mensual').on('change input', function() { armarVariables($row); recalcular(); });
+    // Pagos variables: un monto por cuota (por defecto, el monto mensual)
+    $row.find('.toggle-variables').on('click', function (e) {
+        e.preventDefault();
+        var $box = $row.find('.montos-variables');
+        $box.data('activo', !$box.data('activo')).toggle(!!$box.data('activo'));
+        armarVariables($row); recalcular();
+    });
 
     if (esOtro) {
         $row.find('.check-estudiante').prop('checked', true).trigger('change');
@@ -381,6 +438,22 @@ function crearPanelDetalle(est, idx) {
     '</div>';
 }
 
+function armarVariables($row) {
+    var $box = $row.find('.montos-variables');
+    var idx = $box.data('idx');
+    if (!$box.data('activo')) { $box.empty(); return; }
+    var n = parseInt($row.find('.meses-select').val()) || 1;
+    var base = parseFloat($row.find('.monto-mensual').val()) || 0;
+    var previos = $box.find('input').map(function () { return this.value; }).get();
+    var h = '';
+    for (var i = 0; i < n; i++) {
+        h += '<div class="input-group input-group-sm mt-1"><div class="input-group-prepend"><span class="input-group-text">Cuota ' + (i + 1) + '</span></div>' +
+             '<input type="number" step="0.01" min="0" class="form-control monto-cuota" name="estudiantes[' + idx + '][montos][]" value="' + (previos[i] !== undefined ? previos[i] : base) + '"></div>';
+    }
+    $box.html(h);
+    $box.find('.monto-cuota').on('input', recalcular);
+}
+
 function recalcular() {
     var total = 0;
     var detalle = '';
@@ -399,6 +472,10 @@ function recalcular() {
         var meses = parseInt(row.find('.meses-select').val()) || 1;
         var montoMensual = parseFloat(row.find('.monto-mensual').val()) || 0;
         var subtotal = meses * montoMensual;
+        if (row.find('.montos-variables').data('activo')) {
+            subtotal = 0;
+            row.find('.monto-cuota').each(function () { subtotal += parseFloat(this.value) || 0; });
+        }
 
         row.find('.subtotal-cell strong').text('Bs. ' + subtotal.toFixed(2));
         total += subtotal;

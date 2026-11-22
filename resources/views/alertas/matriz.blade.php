@@ -13,9 +13,10 @@
     .cell.lock { cursor:not-allowed; opacity:.55; }
     .cell.dir { background:#f48fb1; }       /* rosa = dirección */
     .cell.doc { background:#f6a623; }        /* naranja = docente */
+    .cell.ambos { background:#f48fb1; box-shadow: inset 0 0 0 3px #f6a623; } /* rosa con borde naranja = los dos */
     .cell.sug { background:#fff3cd; }        /* amarillo = sugerido (nota<51) */
     .cell .nota { display:block; font-size:9px; color:#555; }
-    .cell.dir .nota, .cell.doc .nota { color:#000; }
+    .cell.dir .nota, .cell.doc .nota, .cell.ambos .nota { color:#000; }
     .leyenda span { padding:2px 8px; border-radius:3px; font-weight:bold; margin-right:8px; font-size:12px; }
 </style>
 
@@ -74,6 +75,7 @@
                 <div class="leyenda mb-2">
                     <span style="background:#f6a623;">NARANJA = Docente</span>
                     <span style="background:#f48fb1;">ROSA = Dirección</span>
+                    <span style="background:#f48fb1;box-shadow:inset 0 0 0 3px #f6a623;">ROSA CON BORDE NARANJA = Docente y Dirección</span>
                     <span style="background:#fff3cd;">SUGERIDO (nota &lt; {{ $datos['umbral'] }})</span>
                     <small class="text-muted">Clic en una celda para marcar/desmarcar.</small>
                 </div>
@@ -100,7 +102,7 @@
                                             $marca = $datos['marcas'][$est->est_codigo][$m->mat_codigo] ?? ['docente'=>false,'director'=>false];
                                             $nota  = $datos['notas'][$est->est_codigo][$m->mat_codigo] ?? null;
                                             $puede = $datos['esDireccion'] || in_array($m->mat_codigo, $datos['misMaterias']);
-                                            $cls = $marca['director'] ? 'dir' : ($marca['docente'] ? 'doc' : (($nota !== null && $nota > 0 && $nota < $datos['umbral']) ? 'sug' : ''));
+                                            $cls = $marca['director'] ? ($marca['docente'] ? 'ambos' : 'dir') : ($marca['docente'] ? 'doc' : (($nota !== null && $nota > 0 && $nota < $datos['umbral']) ? 'sug' : ''));
                                         @endphp
                                         <td class="cell {{ $cls }} {{ $puede ? '' : 'lock' }}"
                                             data-est="{{ $est->est_codigo }}"
@@ -174,9 +176,10 @@ $(function(){
     });
 
     function pintar($c){
-        $c.removeClass('dir doc sug');
+        $c.removeClass('dir doc sug ambos');
         const nota = parseInt($c.find('.nota').text()) || 0;
-        if ($c.data('dir') == 1)      $c.addClass('dir');
+        if ($c.data('dir') == 1 && $c.data('doc') == 1) $c.addClass('ambos');
+        else if ($c.data('dir') == 1) $c.addClass('dir');
         else if ($c.data('doc') == 1) $c.addClass('doc');
         else if (nota > 0 && nota < {{ $datos['umbral'] ?? 51 }}) $c.addClass('sug');
     }

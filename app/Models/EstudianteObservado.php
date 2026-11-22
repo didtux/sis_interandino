@@ -32,6 +32,38 @@ class EstudianteObservado extends Model
         return $this->belongsTo(Estudiante::class, 'est_codigo', 'est_codigo');
     }
 
+    /** Observados vigentes para una gestión, por código de estudiante. */
+    public static function vigentesPorEstudiante(int $gestion)
+    {
+        return self::where('obs_gestion', '<=', $gestion)->where('obs_activo', 1)
+            ->whereNotNull('est_codigo')->orderBy('obs_gestion')->get()->keyBy('est_codigo');
+    }
+
+    /** Nombre comparable: mayúsculas, sin tildes y palabras en orden alfabético. */
+    public static function nombreComparable(?string $nombre): string
+    {
+        $n = mb_strtoupper(trim((string) $nombre), 'UTF-8');
+        $n = strtr($n, ['Á' => 'A', 'É' => 'E', 'Í' => 'I', 'Ó' => 'O', 'Ú' => 'U', 'Ü' => 'U', 'Ñ' => 'N']);
+        $p = preg_split('/[^A-Z0-9]+/', $n, -1, PREG_SPLIT_NO_EMPTY);
+        sort($p);
+        return implode(' ', $p);
+    }
+
+    /**
+     * Observado que coincide con un alumno que se registra como NUEVO: por CI o
+     * por nombre completo (en cualquier orden). Sin esto, un observado se podía
+     * pre-inscribir o inscribir de nuevo cargándolo como alumno nuevo.
+     */
+    public static function buscarNuevo(?string $ci, ?string $nombres, ?string $apellidos, int $gestion)
+    {
+        if ($obs = self::vigentePorCi($ci, $gestion)) return $obs;
+        $buscado = self::nombreComparable($apellidos . ' ' . $nombres);
+        if ($buscado === '') return null;
+        return self::with('estudiante')->where('obs_gestion', '<=', $gestion)->where('obs_activo', 1)->get()
+            ->first(fn($o) => self::nombreComparable($o->obs_estudiante_nombre) === $buscado
+                || ($o->estudiante && self::nombreComparable($o->estudiante->est_apellidos . ' ' . $o->estudiante->est_nombres) === $buscado));
+    }
+
     /**
      * ¿El estudiante está bloqueado para inscribirse en la gestión indicada?
      *

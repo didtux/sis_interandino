@@ -67,7 +67,8 @@ td.num{text-align:right;width:80px;}
             <div class="sub">
                 @if($cursoActual)
                     {{ mb_strtoupper($cursoActual->cur_nombre, 'UTF-8') }}
-                    @if(!empty($cursoActual->cur_nivel)) DE {{ mb_strtoupper($cursoActual->cur_nivel, 'UTF-8') }}@endif
+                    {{-- El nombre del curso suele traer ya el nivel ("3ro Secundaria A") --}}
+                    @if(!empty($cursoActual->cur_nivel) && stripos($cursoActual->cur_nombre, $cursoActual->cur_nivel) === false) DE {{ mb_strtoupper($cursoActual->cur_nivel, 'UTF-8') }}@endif
                 @endif
             </div>
         </td>
@@ -96,6 +97,17 @@ td.num{text-align:right;width:80px;}
     </tr>
 </table>
 
+{{-- Ranking de un curso: siempre en una hoja carta. Con muchos estudiantes
+     se achican el alto de fila y la letra (antes el último salía solo en la hoja 2). --}}
+@if($tipo === 'curso' && count($rows) > 22)
+    @php
+        $n = count($rows);
+        $alto = max(13, min(24, floor(600 / ($n + 1))));
+        $letra = $alto >= 20 ? 11 : ($alto >= 16 ? 10 : 9);
+        $pad = max(1, floor(($alto - $letra * 1.15) / 2));
+    @endphp
+    <style>table.honor th,table.honor td{padding:{{ $pad }}px 5px;font-size:{{ $letra }}px;}</style>
+@endif
 <table class="honor">
     <thead>
         <tr>

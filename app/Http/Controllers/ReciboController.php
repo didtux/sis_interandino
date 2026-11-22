@@ -39,7 +39,7 @@ class ReciboController extends Controller
         // de mensualidad (original y copia)
         $vista = $termica ? 'recibos.termica' : ($tipo === 'reserva' ? 'recibos.clasico' : 'recibos.carta');
         $pdf = Pdf::loadView($vista, compact('r', 'config'));
-        $termica ? $pdf->setPaper([0, 0, 226.77, 520 + 18 * count($r->lineas)], 'portrait')
+        $termica ? $pdf->setPaper([0, 0, 226.77, 520 + 18 * count($r->lineas) + 40 * count($r->reverso)], 'portrait')
                  : $pdf->setPaper([0, 0, 396, 612], 'landscape'); // media carta apaisada: 612 × 396 pt (DomPDF gira las medidas)
         return $pdf->stream('recibo-' . $codigo . '.pdf');
     }
@@ -49,7 +49,7 @@ class ReciboController extends Controller
         return (object) [
             'titulo' => $titulo, 'codigo' => $codigo, 'fecha' => null, 'estudiante' => null, 'curso' => null,
             'padre' => null, 'lineas' => [], 'total' => 0, 'metodo' => null, 'efectivo' => 0, 'qr' => 0,
-            'usuario' => null, 'nota' => null, 'anulado' => false, 'anulado_motivo' => null, 'egreso' => false,
+            'usuario' => null, 'nota' => null, 'anulado' => false, 'anulado_motivo' => null, 'egreso' => false, 'reverso' => [],
         ];
     }
 
@@ -102,7 +102,7 @@ class ReciboController extends Controller
         $r->estudiante = $pre->nombre_completo;
         $r->curso = optional($pre->cursoDestino)->cur_nombre;
         $r->padre = optional($pre->padre)->pfam_nombres;
-        $r->lineas[] = ['Reserva de cupo gestión ' . $pre->ges_anio . ' - Pre-inscripción ' . $pre->preinsc_codigo, (float) $pp->prepago_monto];
+        $r->lineas[] = ['Adelanto 1ra pensión gestión ' . $pre->ges_anio . ' - Pre-inscripción ' . $pre->preinsc_codigo, (float) $pp->prepago_monto];
         $r->total = (float) $pp->prepago_monto;
         $r->metodo = $pp->prepago_metodo;
         $r->efectivo = (float) $pp->monto_efectivo;
@@ -110,10 +110,19 @@ class ReciboController extends Controller
         $r->usuario = optional(\App\Models\User::find($pp->prepago_usuario))->us_user;
         $r->anulado = (int) $pp->prepago_estado === 0;
         $r->anulado_motivo = $pp->anulado_motivo;
-        $ret = (float) parametro('devolucion_retencion_pct', 0);
-        $r->nota = 'Este monto se descuenta de la primera mensualidad (febrero) de la gestión ' . $pre->ges_anio . '. '
-            . ($pre->preinsc_condicional ? 'La reserva queda sujeta a que el estudiante apruebe la gestión ' . ($pre->ges_anio - 1) . '. ' : '')
-            . 'En caso de devolución se retiene el ' . rtrim(rtrim(number_format($ret, 2, ',', ''), '0'), ',') . '% del monto.';
+        // Texto que pidió el colegio (noviembre 2026): el pago es un adelanto
+        // voluntario de la primera pensión, no un requisito de inscripción.
+        $r->nota = 'Declaro realizar voluntariamente el pago de Bs ' . number_format($r->total, fmod($r->total, 1) ? 2 : 0, ',', '.')
+            . ' (' . mb_strtoupper(monto_literal($r->total), 'UTF-8') . '), como adelanto a cuenta de la primera pensión escolar de la gestión '
+            . $pre->ges_anio . ', sin que constituya un requisito obligatorio de inscripción, y manifiesto haber sido informado sobre las '
+            . 'condiciones de aplicación de dicho adelanto, detalladas al reverso del presente recibo.';
+        // Reverso: condiciones (Parámetros → reserva_condiciones), una por línea
+        $ret = rtrim(rtrim(number_format((float) parametro('devolucion_retencion_pct', 0), 2, ',', ''), '0'), ',');
+        $r->reverso = array_values(array_filter(array_map('trim', explode("
+", str_replace(
+            ['{gestion}', '{anterior}', '{retencion}'], [$pre->ges_anio, $pre->ges_anio - 1, $ret],
+            (string) parametro('reserva_condiciones', '')
+        )))));
         return $r;
     }
 

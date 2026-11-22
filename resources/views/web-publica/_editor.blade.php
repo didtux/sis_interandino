@@ -5,6 +5,9 @@
 $(function () {
     $('.editor-html').summernote({
         height: 180,
+        // El diálogo de enlace va al <body>: dentro del contenido quedaba detrás
+        // del fondo oscuro del modal y no se podía escribir la URL
+        dialogsInBody: true,
         toolbar: [['estilo', ['bold', 'italic', 'underline', 'clear']], ['parrafo', ['ul', 'ol']], ['insertar', ['link']], ['ver', ['codeview']]],
         // Las imágenes pegadas no se guardan (se suben como bloque o imagen del carrusel)
         callbacks: { onImageUpload: function () { swal('Las imágenes se suben en el campo "Imagen" del bloque.'); } }

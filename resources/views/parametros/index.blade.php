@@ -26,6 +26,9 @@
                                                         <option value="{{ $v }}" {{ (string) $p->param_valor === (string) $v ? 'selected' : '' }}>{{ $t }}</option>
                                                     @endforeach
                                                 </select>
+                                            @elseif(in_array($p->param_clave, $largos ?? []))
+                                                <textarea name="param[{{ $p->param_clave }}]" class="form-control form-control-sm" rows="7">{{ $p->param_valor }}</textarea>
+                                                <small class="text-muted">Una condición por línea. {gestion}, {anterior} y {retencion} se reemplazan al imprimir.</small>
                                             @else
                                                 <input type="text" name="param[{{ $p->param_clave }}]" class="form-control form-control-sm" value="{{ $p->param_valor }}"
                                                        @if(in_array($p->param_clave, $bloqueados ?? [])) disabled title="Requiere la capacidad «Fijar el monto de la reserva»" @endif>

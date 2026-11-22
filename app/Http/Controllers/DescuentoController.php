@@ -7,10 +7,14 @@ use Illuminate\Http\Request;
 
 class DescuentoController extends Controller
 {
-    public function index()
+    public function index(\Illuminate\Http\Request $request)
     {
-        $descuentos = Descuento::orderBy('desc_fecha_registro', 'desc')->get();
-        return view('descuentos.index', compact('descuentos'));
+        // Por gestión: los ~130 descuentos de cada familia eran de 2026 y no deben
+        // aparecer al preparar 2027. Por defecto, la gestión con inscripción abierta.
+        $gestion = $request->input('gestion', \App\Support\GestionActual::inscripcionAbierta() ?? gestion_actual());
+        $descuentos = Descuento::when($gestion !== 'todas', fn($q) => $q->where(fn($w) => $w->whereNull('desc_gestion')->orWhere('desc_gestion', (int) $gestion)))
+            ->orderByRaw('desc_gestion IS NOT NULL')->orderBy('desc_nombre')->get();
+        return view('descuentos.index', compact('descuentos', 'gestion'));
     }
 
     /**

@@ -255,7 +255,7 @@ class AlertaParcialController extends Controller
 
         $marcasPorEst = [];
         foreach ($alertas as $a) {
-            $marcasPorEst[$a->est_codigo][$a->mat_codigo] = $a->marcado_director ? 'director' : 'docente';
+            $marcasPorEst[$a->est_codigo][$a->mat_codigo] = $a->marcado_director ? ($a->marcado_docente ? 'ambos' : 'director') : 'docente';
         }
 
         // Solo estudiantes con al menos una marca
@@ -340,7 +340,7 @@ class AlertaParcialController extends Controller
             ->get();
         $marcas = [];
         foreach ($alertasRows as $a) {
-            $marcas[$a->mat_codigo] = $a->marcado_director ? 'director' : 'docente';
+            $marcas[$a->mat_codigo] = $a->marcado_director ? ($a->marcado_docente ? 'ambos' : 'director') : 'docente';
         }
 
         $lista = ListaCurso::where('cur_codigo', $curCodigo)->where('lista_gestion', $gestion)
@@ -394,7 +394,7 @@ class AlertaParcialController extends Controller
                 'nombre' => $m->mat_nombre,
                 // Cuando marcan los dos, gana dirección: es el mismo criterio
                 // que ya usan reporteCurso() y advertenciaLote().
-                'origen' => $a->marcado_director ? 'director' : 'docente',
+                'origen' => $a->marcado_director ? ($a->marcado_docente ? 'ambos' : 'director') : 'docente',
             ];
         }
 

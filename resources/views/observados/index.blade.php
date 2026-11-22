@@ -15,7 +15,12 @@
             </div>
         </div>
         <div class="card-body">
-            @if(session('success'))<div class="alert alert-success">{{ session('success') }}</div>@endif
+            @if(session('success'))
+                <div class="alert alert-success d-flex justify-content-between align-items-center">
+                    <span>{{ session('success') }}</span>
+                    @if(session('abrir_constancia'))<a href="{{ session('abrir_constancia') }}" target="_blank" class="btn btn-sm btn-light"><i class="fas fa-file-signature mr-1"></i>Constancia de liberación</a>@endif
+                </div>
+            @endif
             @if(session('error'))<div class="alert alert-danger">{{ session('error') }}</div>@endif
 
             <div class="alert alert-info py-2 mb-3" style="font-size:13px;">
@@ -25,11 +30,35 @@
             </div>
 
             <form method="GET" class="row mb-3">
-                <div class="col-md-3">
+                <div class="col-md-2">
                     <label class="small">Gestión</label>
-                    <input type="number" name="gestion" class="form-control form-control-sm" value="{{ $gestion }}">
+                    <input type="text" name="gestion" class="form-control form-control-sm" value="{{ request('gestion', $gestion) }}" title="Escriba 'todas' para ver cualquier año">
                 </div>
                 <div class="col-md-3">
+                    <label class="small">Estudiante</label>
+                    <input type="text" name="buscar" class="form-control form-control-sm" value="{{ request('buscar') }}" placeholder="Nombre, CI o código">
+                </div>
+                <div class="col-md-2">
+                    <label class="small">Curso</label>
+                    <select name="curso" class="form-control form-control-sm js-select2">
+                        <option value="">Todos</option>
+                        @foreach($cursos as $c)<option value="{{ $c->cur_codigo }}" {{ request('curso') === $c->cur_codigo ? 'selected' : '' }}>{{ $c->cur_nombre }}</option>@endforeach
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="small">Tipo de motivo</label>
+                    <select name="tipo" class="form-control form-control-sm js-select2">
+                        <option value="">Todos</option>
+                        @foreach(['PENSIONES' => 'Pensiones', 'FALTAS' => 'Faltas', 'DISCIPLINARIO' => 'Disciplinario', 'OTRO' => 'Otro'] as $k => $t)
+                            <option value="{{ $k }}" {{ request('tipo') === $k ? 'selected' : '' }}>{{ $t }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="small">Motivo contiene</label>
+                    <input type="text" name="motivo" class="form-control form-control-sm" value="{{ request('motivo') }}" placeholder="Ej. traslado">
+                </div>
+                <div class="col-md-2 mt-2">
                     <label class="small">Estado</label>
                     <select name="estado" class="form-control form-control-sm">
                         <option value="activos"   {{ $estado=='activos'   ? 'selected':'' }}>Activos (bloqueados)</option>
@@ -37,8 +66,9 @@
                         <option value="todos"     {{ $estado=='todos'     ? 'selected':'' }}>Todos</option>
                     </select>
                 </div>
-                <div class="col-md-3 d-flex align-items-end">
-                    <button class="btn btn-sm btn-primary"><i class="fas fa-filter"></i> Filtrar</button>
+                <div class="col-md-3 d-flex align-items-end mt-2">
+                    <button class="btn btn-sm btn-primary mr-1"><i class="fas fa-filter"></i> Filtrar</button>
+                    <a href="{{ route('observados.index') }}" class="btn btn-sm btn-secondary">Limpiar</a>
                 </div>
             </form>
 
@@ -95,6 +125,10 @@
                                         <button class="btn btn-sm btn-success" data-toggle="modal" data-target="#modalLiberar{{ $o->obs_id }}">
                                             <i class="fas fa-unlock"></i> Liberar
                                         </button>
+                                    @else
+                                        <a href="{{ route('observados.constancia', $o->obs_id) }}" target="_blank" class="btn btn-sm btn-outline-success" title="Constancia de liberación">
+                                            <i class="fas fa-file-signature"></i> Constancia
+                                        </a>
                                     @endif
                                 </td>
                             </tr>

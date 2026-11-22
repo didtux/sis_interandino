@@ -150,6 +150,22 @@
                                                     <button class="btn btn-sm btn-info" onclick="event.stopPropagation(); generarReciboGrupo('{{ $p->tpago_codigo }}')" title="Recibo">
                                                         <i class="fas fa-receipt"></i>
                                                     </button>
+                                                    {{-- Editar cada pago del recibo (antes sólo al desplegar la fila) --}}
+                                                    <div class="btn-group">
+                                                        <button type="button" class="btn btn-sm btn-warning dropdown-toggle" data-toggle="dropdown" title="Editar un pago del recibo">
+                                                            <i class="fas fa-edit"></i>
+                                                        </button>
+                                                        <div class="dropdown-menu dropdown-menu-right">
+                                                            <h6 class="dropdown-header">Editar pago de…</h6>
+                                                            @foreach($itemsGrupo as $it)
+                                                                @if($it['estado'] != 'cancelado')
+                                                                    <a class="dropdown-item small" href="{{ route('pagos-transporte.edit', $it['tpago_id']) }}">
+                                                                        {{ $it['estudiante'] }} — {{ ucfirst($it['tipo']) }} (Bs {{ number_format($it['monto'], 2) }})
+                                                                    </a>
+                                                                @endif
+                                                            @endforeach
+                                                        </div>
+                                                    </div>
                                                     <button class="btn btn-sm btn-danger" onclick="event.stopPropagation(); anularPago({{ $p->tpago_id }})" title="Anular grupo">
                                                         <i class="fas fa-ban"></i>
                                                     </button>
@@ -288,7 +304,9 @@ var pagosRecibo = @json($pagosRecibo);
 
 $(document).ready(function() {
     $('.select2').select2({ theme: 'bootstrap4', width: '100%', allowClear: true });
-    $('.grupo-header').on('click', function() {
+    $('.grupo-header').on('click', function(e) {
+        // Los botones y el menú de editar de la fila no despliegan el detalle
+        if ($(e.target).closest('.btn-group, .dropdown-menu').length) return;
         var codigo = $(this).data('codigo');
         $(this).toggleClass('open');
         $('tr.grupo-detalle[data-grupo="' + codigo + '"]').slideToggle(200);

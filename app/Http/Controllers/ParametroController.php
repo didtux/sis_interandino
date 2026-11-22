@@ -22,12 +22,16 @@ class ParametroController extends Controller
     /** Parámetros que además piden la capacidad gestion.montos. */
     private const DE_MONTOS = ['preinsc_monto_reserva'];
 
+    /** Textos largos: se editan en un cuadro de varias líneas y no se cortan. */
+    public const LARGOS = ['reserva_condiciones'];
+
     public function index()
     {
         $parametros = DB::table('sistema_parametros')->orderBy('param_clave')->get();
         $opciones = self::OPCIONES;
         $bloqueados = auth()->user()->tieneCapacidad('gestion.montos') ? [] : self::DE_MONTOS;
-        return view('parametros.index', compact('parametros', 'opciones', 'bloqueados'));
+        $largos = self::LARGOS;
+        return view('parametros.index', compact('parametros', 'opciones', 'bloqueados', 'largos'));
     }
 
     public function guardar(Request $request)
@@ -38,7 +42,7 @@ class ParametroController extends Controller
             if (in_array($clave, self::DE_MONTOS, true) && !auth()->user()->tieneCapacidad('gestion.montos')) continue;
             if (isset(self::OPCIONES[$clave]) && !array_key_exists((string) $valor, self::OPCIONES[$clave])) continue;
             DB::table('sistema_parametros')->where('param_clave', $clave)
-                ->update(['param_valor' => mb_substr(trim((string) $valor), 0, 255)]);
+                ->update(['param_valor' => in_array($clave, self::LARGOS, true) ? trim((string) $valor) : mb_substr(trim((string) $valor), 0, 255)]);
         }
         parametro('', null, true);
         return redirect()->route('parametros.index')->with('success', 'Parámetros guardados.');

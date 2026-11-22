@@ -108,6 +108,12 @@ return [
             'descripcion' => 'Sin esta capacidad, caja cobra exactamente el monto de reserva que corresponde al curso.',
             'roles_iniciales' => [9, 13],
         ],
+        'preinscripcion.con_deuda' => [
+            'grupo' => 'Caja',
+            'nombre' => 'Pre-inscribir aunque el estudiante deba mensualidades',
+            'descripcion' => 'Sólo cuenta cuando el parámetro "preinsc_mora" está en BLOQUEO: autoriza el caso puntual.',
+            'roles_iniciales' => [9, 10, 13],
+        ],
         'promocion.decidir' => [
             'grupo' => 'Gestión escolar',
             'nombre' => 'Fijar a mano el resultado de fin de año (promovido / reprobado)',
@@ -140,6 +146,7 @@ return [
     | debajo del nombre del módulo en la pantalla de Roles.
     */
     'ayuda_modulos' => [
+        'home'                    => 'Ver = el rol ve el dashboard completo del colegio (estudiantes, inscripciones, recaudación), igual que el administrador.',
         'gestiones'               => 'Crear = gestión siguiente · Editar = nombre y fechas de clases. Abrir la pre-inscripción, fijar montos y activar el paso de año son capacidades especiales (abajo).',
         'preinscripciones'        => 'Crear = pre-inscribir y cobrar la reserva · Editar = cambiar el curso destino y convertir en inscripción · Anular = anular. Cobrar otro monto: capacidad «Cobrar una reserva distinta».',
         'tarifas'                 => 'Editar = montos anuales y curso siguiente. La columna Reserva pide la capacidad «Fijar el monto de la reserva».',

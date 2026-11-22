@@ -7,7 +7,8 @@
         @php $user = auth()->user(); @endphp
 
         {{-- ============ ADMIN DASHBOARD ============ --}}
-        @if($user->rol_id == 1)
+        {{-- También para los roles con "Ver" en Dashboard (HomeController manda los mismos datos) --}}
+        @if(isset($totalCursos))
             <div class="row">
                 <div class="col-lg-3 col-md-6 col-12">
                     <div class="card card-statistic-1">

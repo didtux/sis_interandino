@@ -69,7 +69,9 @@ class InscripcionController extends Controller
         }
 
         $inscripciones = $query->orderBy('insc_fecha', 'desc')->paginate(50);
-        $descuentos = \App\Models\Descuento::where('desc_estado', 1)->get();
+        // Filtro por descuento: sólo los de la gestión que se mira (más los generales)
+        $descuentos = $gestion === 'todas' ? \App\Models\Descuento::where('desc_estado', 1)->orderBy('desc_nombre')->get()
+            : \App\Models\Descuento::where('desc_estado', 1)->where(fn($w) => $w->whereNull('desc_gestion')->orWhere('desc_gestion', (int) $gestion))->orderBy('desc_nombre')->get();
 
         // Precargar total de mensualidades pagadas por estudiante
         // (del mismo año que se está mirando, no siempre del actual)
@@ -233,15 +235,19 @@ class InscripcionController extends Controller
         // suman los de la gestión anterior que quedaron ocultos al pasar de año
         // por no haberse reinscrito: así se los puede inscribir tarde.
         $deAnterior = \App\Models\EstudianteGestion::where('ges_anio', $gestion - 1)->pluck('est_codigo');
-        $estudiantes = Estudiante::where(fn($q) => $q->where('est_visible', 1)->orWhereIn('est_codigo', $deAnterior))
+        // Los observados salen marcados (aunque estén dados de baja): antes el
+        // bloqueo sólo aparecía como error después de guardar.
+        $observados = \App\Models\EstudianteObservado::vigentesPorEstudiante((int) $gestion);
+        $estudiantes = Estudiante::where(fn($q) => $q->where('est_visible', 1)->orWhereIn('est_codigo', $deAnterior)->orWhereIn('est_codigo', $observados->keys()))
             ->whereNotIn('est_codigo', $yaInscritos)
             ->orderBy('est_apellidos')->orderBy('est_nombres')
             ->get();
 
         $padres = PadreFamilia::where('pfam_estado', 1)->get();
         $cursos = Curso::visible()->get();
-        $descuentos = \App\Models\Descuento::where('desc_estado', 1)->get();
-        return view('inscripciones.create', compact('estudiantes', 'padres', 'cursos', 'descuentos', 'gestion'));
+        // Sólo los descuentos de esta gestión (los de cada familia de 2026 no van a 2027)
+        $descuentos = \App\Models\Descuento::vigentePara((int) $gestion)->orderBy('desc_nombre')->get();
+        return view('inscripciones.create', compact('estudiantes', 'padres', 'cursos', 'descuentos', 'gestion', 'observados'));
     }
 
     public function store(Request $request)

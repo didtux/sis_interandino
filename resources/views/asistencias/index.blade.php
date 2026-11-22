@@ -100,6 +100,9 @@
                     <div class="row mb-3">
                         <div class="col-md-12">
                             <div class="btn-group" role="group">
+                                <button type="button" class="btn btn-primary" data-toggle="modal" data-target="#modalReporteMensual">
+                                    <i class="fas fa-calendar-week"></i> Reporte Mensual
+                                </button>
                                 <button type="button" class="btn btn-info" data-toggle="modal" data-target="#modalReporteTrimestral">
                                     <i class="fas fa-file-pdf"></i> Reporte Trimestral
                                 </button>
@@ -389,6 +392,71 @@
         </div>
     </div>
 </div>
+
+<!-- Modal Reporte Mensual (por semanas): estaba hecho pero no tenía botón -->
+<div class="modal fade" id="modalReporteMensual" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form method="GET" target="_blank" id="formReporteMensual">
+                <div class="modal-header">
+                    <h5 class="modal-title">Reporte mensual de asistencia por semanas</h5>
+                    <button type="button" class="close" data-dismiss="modal">&times;</button>
+                </div>
+                <div class="modal-body">
+                    <div class="row">
+                        <div class="col-6 form-group">
+                            <label>Mes</label>
+                            <select name="mes" class="form-control">
+                                @foreach([2=>'Febrero',3=>'Marzo',4=>'Abril',5=>'Mayo',6=>'Junio',7=>'Julio',8=>'Agosto',9=>'Septiembre',10=>'Octubre',11=>'Noviembre',12=>'Diciembre'] as $m => $t)
+                                    <option value="{{ $m }}" {{ (int) date('n') === $m ? 'selected' : '' }}>{{ $t }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div class="col-6 form-group">
+                            <label>Turno</label>
+                            <select name="turno" class="form-control">
+                                @foreach($turnos->pluck('nombre')->unique() as $tn)<option value="{{ $tn }}">{{ $tn }}</option>@endforeach
+                            </select>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label>Formato</label>
+                        <div class="custom-control custom-radio">
+                            <input type="radio" id="fmtResumen" name="formato_mensual" value="resumen" class="custom-control-input" checked>
+                            <label class="custom-control-label" for="fmtResumen"><strong>Totales por curso</strong> — todos los cursos en una hoja, columnas por semana</label>
+                        </div>
+                        <div class="custom-control custom-radio">
+                            <input type="radio" id="fmtRegistro" name="formato_mensual" value="registro" class="custom-control-input">
+                            <label class="custom-control-label" for="fmtRegistro"><strong>Registro por estudiante</strong> — una hoja por curso, cada día del mes y totales (como la planilla en papel)</label>
+                        </div>
+                    </div>
+                    <div class="form-group" id="grupoCursoMensual" style="display:none;">
+                        <label>Curso</label>
+                        <select name="cur_codigo" class="form-control">
+                            <option value="">Todos los cursos (una hoja por curso)</option>
+                            @foreach($cursos as $curso)<option value="{{ $curso->cur_codigo }}">{{ $curso->cur_nombre }}</option>@endforeach
+                        </select>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="submit" class="btn btn-primary"><i class="fas fa-file-pdf mr-1"></i>Generar PDF</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    var form = document.getElementById('formReporteMensual');
+    function destino() {
+        var reg = document.getElementById('fmtRegistro').checked;
+        document.getElementById('grupoCursoMensual').style.display = reg ? '' : 'none';
+        form.action = reg ? '{{ route('asistencias.reporte-mensual-registro') }}' : '{{ route('asistencias.reporte-mensual-semanas') }}';
+    }
+    form.querySelectorAll('input[name=formato_mensual]').forEach(function (r) { r.addEventListener('change', destino); });
+    destino();
+});
+</script>
 
 <!-- Modal Reporte Faltas -->
 <div class="modal fade" id="modalReporteFaltas" tabindex="-1">

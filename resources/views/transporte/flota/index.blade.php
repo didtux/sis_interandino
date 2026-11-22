@@ -2,6 +2,7 @@
 
 @section('content')
 <div class="section-body">
+    @include('transporte._pestanas-flota')
     <div class="card">
         <div class="card-header d-flex justify-content-between align-items-center flex-wrap">
             <h4 class="mb-0"><i class="fas fa-bus-alt mr-2"></i>Choferes y buses</h4>

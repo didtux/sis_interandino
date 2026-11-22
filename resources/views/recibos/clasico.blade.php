@@ -40,18 +40,36 @@
     $literal = ($entero === 0 ? 'Cero' : mb_convert_case(numero_en_letras($entero), MB_CASE_TITLE, 'UTF-8')) . ' ' . str_pad($centavos, 2, '0', STR_PAD_LEFT) . '/100';
     [$concepto] = $r->lineas[0] ?? [''];
     if (mb_strlen($concepto) > 70) $concepto = mb_substr($concepto, 0, 70) . '...';
-    // Renglones libres bajo el estudiante: forma de pago y la nota del recibo
-    $renglones = array_values(array_filter([
+    // Renglones libres bajo el estudiante: la declaración / nota del recibo.
+    // La forma de pago y la anulación van debajo, sobre el total.
+    $renglones = $r->nota ? array_slice(explode("\n", wordwrap($r->nota, 138, "\n", true)), 0, 3) : [];
+    $pie = array_values(array_filter([
         $r->metodo ? 'Forma de pago: ' . $r->metodo . ($r->metodo === 'MIXTO' ? ' (efectivo Bs ' . number_format($r->efectivo, 2) . ' · QR Bs ' . number_format($r->qr, 2) . ')' : '') : null,
         $r->anulado ? 'RECIBO ANULADO' . ($r->anulado_motivo ? ': ' . $r->anulado_motivo : '') : null,
     ]));
-    $nota = $r->nota ? wordwrap($r->nota, 120, "\n", true) : '';
-    foreach (array_filter(explode("\n", $nota)) as $n) $renglones[] = $n;
-    $renglones = array_slice($renglones, 0, 3);
+    // Con reverso, cada copia lleva su hoja de condiciones detrás (doble cara)
+    $reverso = $r->reverso ?? [];
+    $paginas = [];
+    foreach ([1, 2] as $copia) { $paginas[] = 'frente'; if ($reverso) $paginas[] = 'reverso'; }
 @endphp
 
-@foreach([1, 2] as $copia)
-<div class="hoja {{ $copia === 1 ? 'salto' : '' }}">
+@foreach($paginas as $pi => $cara)
+@if($cara === 'reverso')
+<div class="hoja {{ $pi < count($paginas) - 1 ? 'salto' : '' }}">
+    <div style="position:absolute;left:10pt;top:10pt;width:590pt;height:374pt;border:1pt dotted #000;"></div>
+    {!! $txt(306, 48, 14, 'CONDICIONES DE APLICACIÓN DEL ADELANTO', 'b', 'center') !!}
+    {!! $txt(306, 64, 9, 'Recibo ' . $r->codigo . ' · ' . ($r->estudiante ?: ''), '', 'center') !!}
+    <div style="position:absolute;left:40pt;top:86pt;width:530pt;font-size:10.5pt;line-height:1.45;">
+        <ol style="margin:0;padding-left:16pt;">
+            @foreach($reverso as $cond)<li style="margin-bottom:5pt;">{{ $cond }}</li>@endforeach
+        </ol>
+    </div>
+    {!! $linea(330, 350, 560) !!}
+    {!! $txt(445, 365, 9, 'Firma del padre / madre / tutor', 'b', 'center') !!}
+</div>
+@continue
+@endif
+<div class="hoja {{ $pi < count($paginas) - 1 ? 'salto' : '' }}">
     {{-- Marco punteado --}}
     <div style="position:absolute;left:10pt;top:10pt;width:590pt;height:374pt;border:1pt dotted #000;"></div>
     @if($r->anulado)<div class="anulado">ANULADO</div>@endif
@@ -93,7 +111,10 @@
 
     @foreach([192, 214, 236] as $i => $y)
         {!! $linea(15, $y, 597) !!}
-        @if(isset($renglones[$i])){!! $txt(18, $y - 3, 8.5, $renglones[$i]) !!}@endif
+        @if(isset($renglones[$i])){!! $txt(18, $y - 3, 8, $renglones[$i]) !!}@endif
+    @endforeach
+    @foreach($pie as $i => $p)
+        {!! $txt(18, 258 + $i * 14, 8.5, $p, $i ? 'b' : '') !!}
     @endforeach
 
     {{-- Total --}}

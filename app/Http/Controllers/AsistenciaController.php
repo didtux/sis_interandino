@@ -891,6 +891,72 @@ class AsistenciaController extends Controller
         return $pdf->stream('asistencia-mensual-semanas-' . strtolower($mesNombre) . '-' . $gestion . '.pdf');
     }
 
+    /**
+     * Registro mensual por estudiante (el formato de la planilla en papel del
+     * colegio): una hoja por curso, los días hábiles del mes agrupados por
+     * semana y, por estudiante, la marca de cada día y los totales.
+     * Marcas: vacío = presente, A = atraso, F = falta, L = licencia.
+     * Sale del mismo cálculo que el resumen trimestral (AsistenciaResumenService).
+     */
+    public function reporteMensualRegistro(Request $request)
+    {
+        $gestion = (int) $request->input('gestion', gestion_actual());
+        $mes     = max(1, min(12, (int) $request->input('mes', date('n'))));
+        $turnoNombre = 'Mañana';
+        if ($request->filled('turno')) {
+            $turnoNombre = ConfiguracionAsistencia::where('config_id', $request->turno)->value('config_turno') ?: $request->turno;
+        }
+        $inicioMes = Carbon::create($gestion, $mes, 1)->startOfMonth();
+        $finMes    = (clone $inicioMes)->endOfMonth();
+        $ini = $inicioMes->format('Y-m-d'); $fin = $finMes->format('Y-m-d');
+
+        // Días de lunes a viernes del mes, agrupados por semana
+        $semanas = [];
+        for ($d = $inicioMes->copy(); $d <= $finMes; $d->addDay()) {
+            if ($d->isWeekend()) continue;
+            $semanas[$d->copy()->startOfWeek(Carbon::MONDAY)->format('Y-m-d')][] = $d->format('Y-m-d');
+        }
+        $semanas = array_values($semanas);
+
+        $cursos = Curso::visible()->orderBy('cur_orden')->orderBy('cur_nombre')->get();
+        if ($request->filled('cur_codigo')) $cursos = $cursos->where('cur_codigo', $request->cur_codigo)->values();
+
+        $servicio = $this->resumenService($turnoNombre);
+        $hojas = [];
+        foreach ($cursos as $curso) {
+            $lista = \App\Models\ListaCurso::where('cur_codigo', $curso->cur_codigo)->where('lista_gestion', $gestion)->pluck('lista_numero', 'est_codigo');
+            $ests = Estudiante::visible()->where('cur_codigo', $curso->cur_codigo)->get()
+                ->sortBy(fn($e) => [$lista[$e->est_codigo] ?? 999, $e->est_apellidos, $e->est_nombres])->values();
+            if ($ests->isEmpty()) continue;
+            $filas = []; $habiles = [];
+            foreach ($ests as $i => $e) {
+                $r = $servicio->resumen($e->est_codigo, $ini, $fin);
+                $marcas = [];
+                foreach ($r['fechas_faltas'] ?? [] as $f) { $marcas[(string) $f] = 'F'; $habiles[(string) $f] = true; }
+                foreach ($r['fechas_dias_con_permiso'] ?? [] as $f) { $marcas[(string) $f] = 'L'; $habiles[(string) $f] = true; }
+                foreach ($r['fechas_presencia'] ?? [] as $f) { $habiles[(string) $f] = true; }
+                foreach ($r['fechas_atrasos'] ?? [] as $a) { $fa = $a->atraso_fecha ?? $a->fecha ?? null; if ($fa) $marcas[(string) $fa] = 'A'; }
+                $filas[] = [
+                    'n' => $lista[$e->est_codigo] ?? ($i + 1),
+                    'nombre' => mb_strtoupper(trim($e->est_apellidos . ' ' . $e->est_nombres), 'UTF-8'),
+                    'marcas' => $marcas,
+                    'pres' => $r['presencias'] ?? 0, 'atr' => $r['atrasos'] ?? 0, 'fal' => $r['faltas'] ?? 0, 'lic' => $r['licencias_dias'] ?? 0,
+                ];
+            }
+            $hojas[] = ['curso' => $curso->cur_nombre, 'nivel' => $curso->cur_nivel, 'filas' => $filas, 'habiles' => $habiles];
+        }
+
+        $nombresMes = [1=>'ENERO',2=>'FEBRERO',3=>'MARZO',4=>'ABRIL',5=>'MAYO',6=>'JUNIO',
+                       7=>'JULIO',8=>'AGOSTO',9=>'SEPTIEMBRE',10=>'OCTUBRE',11=>'NOVIEMBRE',12=>'DICIEMBRE'];
+        $mesNombre = $nombresMes[$mes];
+        $config = \App\Models\SistemaConfiguracion::actual();
+        // Oficio apaisado: entran los ~23 días del mes con nombres completos
+        return \Barryvdh\DomPDF\Facade\Pdf::loadView('asistencias.reporte-mensual-registro-pdf',
+            compact('hojas', 'semanas', 'mesNombre', 'gestion', 'turnoNombre', 'config'))
+            ->setPaper([0, 0, 612, 936], 'landscape')
+            ->stream('asistencia-registro-' . strtolower($mesNombre) . '-' . $gestion . '.pdf');
+    }
+
     public function reporteTrimestral(Request $request)
     {
         $request->validate([

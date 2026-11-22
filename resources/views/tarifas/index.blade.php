@@ -13,6 +13,23 @@
         </div>
         <div class="card-body">
             @if(session('success'))<div class="alert alert-success">{{ session('success') }}</div>@endif
+            {{-- Guía paso a paso (el colegio pidió más indicaciones de uso) --}}
+            <div class="alert alert-info">
+                <a class="font-weight-bold text-dark" data-toggle="collapse" href="#guiaTarifas"><i class="fas fa-question-circle mr-1"></i>¿Cómo se usa esta pantalla? (clic para ver los pasos)</a>
+                <div class="collapse {{ $tarifas->filter()->isEmpty() ? 'show' : '' }}" id="guiaTarifas">
+                    <ol class="mb-1 mt-2 small">
+                        <li><strong>Elija la gestión</strong> que va a preparar (arriba a la derecha). Normalmente es la siguiente: {{ gestion_actual() + 1 }}.</li>
+                        <li><strong>Curso siguiente:</strong> pulse <em>«Sugerir cursos siguientes»</em>. El sistema propone a qué curso pasa cada uno si aprueba
+                            (por ejemplo 1ro Primaria A → 2do Primaria A). Revise la columna y corrija los paralelos que cambian. El último grado queda como «Egresa».</li>
+                        <li><strong>Monto anual {{ $gestion }}:</strong> escriba la pensión anual de cada curso. Con <em>«Usar montos de referencia»</em> se copia lo más cobrado este año
+                            y después se ajusta sólo lo que sube. Ese monto se usa al inscribir (10 cuotas de febrero a noviembre).</li>
+                        <li><strong>Reserva {{ $gestion }}:</strong> el adelanto que se cobra al pre-inscribir en ese curso. Si la deja vacía se cobra
+                            Bs {{ number_format($reservaGeneral, 2) }} ({{ $origenGeneral }}).</li>
+                        <li>Pulse <strong>«Guardar»</strong> al final de la tabla. Puede volver a editar cuantas veces haga falta antes de inscribir.</li>
+                    </ol>
+                    <div class="small text-muted">Grado y paralelo sólo hacen falta si la sugerencia no reconoce el nombre del curso.</div>
+                </div>
+            </div>
             <p class="text-muted small">
                 <strong>Curso siguiente</strong>: a qué curso pasa el estudiante si aprueba. Si reprueba, repite el mismo curso.
                 "Egresa" = último grado. <strong>Monto anual</strong>: tarifa de la gestión {{ $gestion }}; la columna de referencia

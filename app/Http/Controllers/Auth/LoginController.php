@@ -36,7 +36,11 @@ class LoginController extends Controller
                            $user->us_pass === $request->password;
             
             if ($passwordMatch) {
-                Auth::login($user, $request->filled('remember'));
+                // El celular de escaneo (APK) queda con la sesión abierta hasta que se cierre a mano.
+                // (requiere la columna remember_token: upgrade_2026_11_correccion3.sql)
+                $recordar = ($request->filled('remember') || $user->us_entidad_tipo === 'escaneo')
+                    && \Illuminate\Support\Facades\Schema::hasColumn('rol_usuarios', 'remember_token');
+                Auth::login($user, $recordar);
 
                 if ($user->us_entidad_tipo === 'chofer') {
                     return redirect('/mi-transporte');
