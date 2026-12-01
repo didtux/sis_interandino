@@ -24,7 +24,17 @@
     <div class="card">
         <div class="card-header d-flex justify-content-between align-items-center flex-wrap">
             <h4 class="mb-0"><i class="fas fa-triangle-exclamation mr-2"></i>Advertencia Parcial — Reprobaciones</h4>
-            <small class="text-muted">Marca las materias reprobadas. {{ ($datos['esDireccion'] ?? false) ? 'Tus marcas son ROSA (dirección).' : 'Tus marcas son NARANJA (docente).' }}</small>
+            @if($datos['esAdmin'] ?? false)
+                <div class="d-flex align-items-center" style="gap:8px;">
+                    <small class="text-muted">Marcar como:</small>
+                    <div class="btn-group btn-group-toggle" data-toggle="buttons" id="marcarComo">
+                        <label class="btn btn-sm btn-outline-warning"><input type="radio" name="marcar_como" value="docente" autocomplete="off"> Docente (naranja)</label>
+                        <label class="btn btn-sm btn-outline-danger active"><input type="radio" name="marcar_como" value="director" autocomplete="off" checked> Dirección (rosa)</label>
+                    </div>
+                </div>
+            @else
+                <small class="text-muted">Marca las materias reprobadas. {{ ($datos['esDireccion'] ?? false) ? 'Tus marcas son ROSA (dirección).' : 'Tus marcas son NARANJA (docente).' }}</small>
+            @endif
         </div>
         <div class="card-body">
             @if(session('success'))<div class="alert alert-success">{{ session('success') }}</div>@endif
@@ -62,6 +72,7 @@
                 <div class="mb-3 d-flex flex-wrap" style="gap:8px;">
                     <form method="POST" action="{{ route('alertas.aplicar-sugerencia') }}" onsubmit="return confirm('¿Marcar automáticamente todas las materias reprobadas (nota < {{ $datos['umbral'] }})?');">
                         @csrf
+                        <input type="hidden" name="rol" id="sugerenciaRol" value="director">
                         <input type="hidden" name="cur_codigo" value="{{ $curCodigo }}">
                         <input type="hidden" name="periodo_id" value="{{ $periodoId }}">
                         <input type="hidden" name="gestion" value="{{ $gestion }}">
@@ -143,7 +154,8 @@ $(function(){
     $('.select2').select2({ theme:'bootstrap4', width:'100%' });
 
     const CFG = {
-        rol: {{ ($datos['esDireccion'] ?? false) ? "'director'" : "'docente'" }},
+        // json: con la impresión escapada de Blade las comillas salían como &#039; y el script entero dejaba de funcionar
+        rol: @json(($datos['esDireccion'] ?? false) ? 'director' : 'docente'),
         cur: '{{ $curCodigo }}',
         periodo: '{{ $periodoId }}',
         gestion: '{{ $gestion }}',
@@ -154,7 +166,10 @@ $(function(){
         const $c = $(this);
         if ($c.data('puede') != 1) return;
 
-        const campo = CFG.rol === 'director' ? 'dir' : 'doc';
+        // El administrador marca con el color elegido arriba; el resto, según su rol
+        const $sel = $('input[name=marcar_como]:checked');
+        const rol = $sel.length ? $sel.val() : CFG.rol;
+        const campo = rol === 'director' ? 'dir' : 'doc';
         const actual = $c.data(campo) == 1 ? 1 : 0;
         const nuevo = actual ? 0 : 1;
 
@@ -165,7 +180,7 @@ $(function(){
             cur_codigo: CFG.cur,
             periodo_id: CFG.periodo,
             gestion: CFG.gestion,
-            rol: CFG.rol,
+            rol: rol,
             estado: nuevo
         }).done(function(r){
             $c.data('doc', r.docente ? 1 : 0).data('dir', r.director ? 1 : 0);
@@ -174,6 +189,8 @@ $(function(){
             alert(x.responseJSON?.message || 'No autorizado / error al marcar');
         });
     });
+
+    $('input[name=marcar_como]').on('change', function(){ $('#sugerenciaRol').val(this.value); });
 
     function pintar($c){
         $c.removeClass('dir doc sug ambos');

@@ -23,6 +23,12 @@ class AlertaParcialController extends Controller
         return auth()->user()->tieneCapacidad('alertas.direccion');
     }
 
+    /** El Administrador elige en la matriz si marca como docente (naranja) o como dirección (rosa). */
+    private function esAdmin(): bool
+    {
+        return (int) auth()->user()->rol_id === 1;
+    }
+
     private function esDocente(): bool
     {
         return auth()->user()->us_entidad_tipo === 'docente';
@@ -116,6 +122,7 @@ class AlertaParcialController extends Controller
             'marcas'      => $marcas,
             'misMaterias' => $misMaterias,
             'esDireccion' => $this->esDireccion(),
+            'esAdmin'     => $this->esAdmin(),
             'umbral'      => self::UMBRAL_REPROBACION,
         ];
     }
@@ -183,6 +190,10 @@ class AlertaParcialController extends Controller
 
         $esDir = $this->esDireccion();
         $rol   = $esDir ? 'director' : 'docente';
+        // El administrador aplica la sugerencia con el color que eligió en la matriz
+        if ($this->esAdmin() && in_array($request->input('rol'), ['docente', 'director'], true)) {
+            $rol = $request->input('rol');
+        }
 
         // Materias que el usuario puede marcar
         $matPermitidas = $esDir ? null : CursoMateriaDocente::where('cur_codigo', $curCodigo)
@@ -225,7 +236,7 @@ class AlertaParcialController extends Controller
             $n++;
         }
 
-        return back()->with('success', "Sugerencia aplicada: $n materias reprobadas marcadas en " . ($esDir ? 'ROSA (dirección)' : 'NARANJA (docente)') . '.');
+        return back()->with('success', "Sugerencia aplicada: $n materias reprobadas marcadas en " . ($rol === 'director' ? 'ROSA (dirección)' : 'NARANJA (docente)') . '.');
     }
 
     // ──────────────────────────────────────────────────────────────────
