@@ -80,6 +80,7 @@
         .est-name { text-align: left !important; padding-left: 3px !important; font-size: {{ $fsName }}px; font-weight: normal !important; white-space: normal; word-wrap: break-word; line-height: 1.02; }
         /* Reprobados: celda con fondo rojo claro + texto rojo oscuro negrita */
         .nota-baja { background:#fde0e0 !important; color: #c0392b; font-weight: bold; }
+        .prom-rep { color: #c0392b !important; }
         .prom-col { background: #fffdf0; font-weight: bold; font-size: {{ $fsNum }}px; }
         .grupo-val { color: #6c3483; font-weight: bold; font-size: {{ $fsNum }}px; }
         .suma-col { font-weight: bold; background: #f0faf0; font-size: {{ $fsNum }}px; }
@@ -271,7 +272,8 @@
                                 @php $val = $matData['trimestres'][$p->periodo_numero] ?? 0; @endphp
                                 <td class="{{ $val > 0 && $val < 51 ? 'nota-baja' : '' }}">{{ $val > 0 ? $val : '' }}</td>
                             @endforeach
-                            <td class="prom-col">{{ $matData['promedio'] > 0 ? $matData['promedio'] : '' }}</td>
+                            @php $pm = (int) round($matData['promedio']); @endphp
+                            <td class="prom-col {{ $pm > 0 && $pm < 51 ? 'prom-rep' : '' }}">{{ $pm ?: '' }}</td>
                         @else
                             @php $val = collect($matData['trimestres'])->first() ?? 0; @endphp
                             <td class="{{ $val > 0 && $val < 51 ? 'nota-baja' : '' }}">{{ $val > 0 ? $val : '' }}</td>
@@ -282,19 +284,20 @@
                             @if($showTrimCols)
                                 @foreach($periodos as $p)
                                     @php $sg=0;$cg=0; foreach($matCodsG as $mc){$v=$fila['materias'][$mc]['trimestres'][$p->periodo_numero]??0; if($v>0){$sg+=$v;$cg++;}} $promGT=$cg>0?round($sg/$cg,0):0; @endphp
-                                    <td class="grupo-val">{{ $promGT > 0 ? $promGT : '' }}</td>
+                                    <td class="grupo-val {{ $promGT > 0 && $promGT < 51 ? 'prom-rep' : '' }}">{{ $promGT > 0 ? $promGT : '' }}</td>
                                 @endforeach
                                 @php $spg=0;$cpg=0; foreach($matCodsG as $mc){$pm=$fila['materias'][$mc]['promedio']??0; if($pm>0){$spg+=$pm;$cpg++;}} $promGA=$cpg>0?round($spg/$cpg,0):0; @endphp
-                                <td class="grupo-val">{{ $promGA > 0 ? $promGA : '' }}</td>
+                                <td class="grupo-val {{ $promGA > 0 && $promGA < 51 ? 'prom-rep' : '' }}">{{ $promGA > 0 ? $promGA : '' }}</td>
                             @else
                                 @php $sg=0;$cg=0; foreach($matCodsG as $mc){$v=collect($fila['materias'][$mc]['trimestres']??[])->first()??0; if($v>0){$sg+=$v;$cg++;}} $promGT=$cg>0?round($sg/$cg,0):0; @endphp
-                                <td class="grupo-val">{{ $promGT > 0 ? $promGT : '' }}</td>
+                                <td class="grupo-val {{ $promGT > 0 && $promGT < 51 ? 'prom-rep' : '' }}">{{ $promGT > 0 ? $promGT : '' }}</td>
                             @endif
                         @endif
                     @endforeach
                     @if($showTrimCols)
                         <td class="suma-col">{{ $fila['suma'] > 0 ? $fila['suma'] : '' }}</td>
-                        <td class="prom-final">{{ $fila['promedio'] > 0 ? $fila['promedio'] : '' }}</td>
+                        @php $pf = (int) round($fila['promedio']); @endphp
+                        <td class="prom-final {{ $pf > 0 && $pf < 51 ? 'prom-rep' : '' }}">{{ $pf ?: '' }}</td>
                     @endif
                     @foreach($periodos as $p)
                         @php

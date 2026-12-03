@@ -151,6 +151,7 @@ return [
         'preinscripciones'        => 'Crear = pre-inscribir y cobrar la reserva · Editar = cambiar el curso destino y convertir en inscripción · Anular = anular. Cobrar otro monto: capacidad «Cobrar una reserva distinta».',
         'tarifas'                 => 'Editar = montos anuales y curso siguiente. La columna Reserva pide la capacidad «Fijar el monto de la reserva».',
         'promocion'               => 'Ver = resultados de fin de año · Crear o Editar = calcularlos. Corregirlos a mano: capacidad «Fijar a mano el resultado».',
+        'notas.centralizador-docente' => 'Ver = centralizador de cualquier docente · Exportar = PDF y Excel. Un usuario docente ve siempre el suyo, sin marcar nada.',
         'atencion'                => 'Grupo del menú. Marque abajo qué áreas atiende el rol.',
         'atencion.secretaria'     => 'Ver = leer las consultas · Crear = responder · Editar = cerrar, reabrir o derivar a otra área.',
         'atencion.caja'           => 'Ver = leer las consultas · Crear = responder · Editar = cerrar, reabrir o derivar a otra área.',

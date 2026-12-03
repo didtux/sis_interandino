@@ -89,6 +89,8 @@
         /* Reprobados: celda con fondo rojo claro + texto rojo oscuro negrita */
         .nota-baja { background:#fde0e0 !important; color: #c0392b; font-weight: bold; }
         .nota-cero { color: #c0392b; font-weight: bold; background: #fce4ec; }
+        /* Promedio reprobado (redondeado < 51): número rojo sobre la franja de su columna */
+        .prom-rep { color: #c0392b !important; }
 
         .asist-header { background: #d6eaf8 !important; font-size: {{ $fsHead }}px; }
         .psico-header { background: #ebd6f3 !important; font-size: {{ $fsHead }}px; }
@@ -262,7 +264,9 @@
                                 @php $val = $matData['trimestres'][$p->periodo_numero] ?? 0; @endphp
                                 <td class="{{ $val > 0 && $val < 51 ? 'nota-baja' : '' }}{{ $val == 0 ? ' nota-cero' : '' }}">{{ $val ?: '' }}</td>
                             @endforeach
-                            <td class="prom-col">{{ $matData['promedio'] }}</td>
+                            {{-- Entero con el mismo redondeo del boletín (44,7 → 45); vacío si no hay notas --}}
+                            @php $pm = (int) round($matData['promedio']); @endphp
+                            <td class="prom-col {{ $pm > 0 && $pm < 51 ? 'prom-rep' : '' }}">{{ $pm ?: '' }}</td>
 
                             {{-- Promedio del grupo justo después de la última materia PROMEDIABLE --}}
                             @php $grp = $gruposMap[$cmd->mat_codigo] ?? null; @endphp
@@ -277,7 +281,7 @@
                                         }
                                         $promGT = $cg > 0 ? round($sg / $cg, 0) : 0;
                                     @endphp
-                                    <td class="grupo-val">{{ $promGT ?: '' }}</td>
+                                    <td class="grupo-val {{ $promGT > 0 && $promGT < 51 ? 'prom-rep' : '' }}">{{ $promGT ?: '' }}</td>
                                 @endforeach
                                 @php
                                     $sp = 0; $cp = 0;
@@ -287,11 +291,12 @@
                                     }
                                     $promGAnual = $cp > 0 ? round($sp / $cp, 0) : 0;
                                 @endphp
-                                <td class="grupo-val">{{ $promGAnual ?: '' }}</td>
+                                <td class="grupo-val {{ $promGAnual > 0 && $promGAnual < 51 ? 'prom-rep' : '' }}">{{ $promGAnual ?: '' }}</td>
                             @endif
                         @endforeach
                         <td class="suma-col">{{ $fila['suma'] }}</td>
-                        <td class="prom-final">{{ $fila['promedio'] }}</td>
+                        @php $pf = (int) round($fila['promedio']); @endphp
+                        <td class="prom-final {{ $pf > 0 && $pf < 51 ? 'prom-rep' : '' }}">{{ $pf ?: '' }}</td>
                     @else
                         @php $sumaT = 0; $countT = 0; @endphp
                         @foreach($materiasList as $cmd)
@@ -313,13 +318,13 @@
                                     }
                                     $promGT = $cg > 0 ? round($sg / $cg, 0) : 0;
                                 @endphp
-                                <td class="grupo-val">{{ $promGT ?: '' }}</td>
+                                <td class="grupo-val {{ $promGT > 0 && $promGT < 51 ? 'prom-rep' : '' }}">{{ $promGT ?: '' }}</td>
                             @endif
                         @endforeach
-                        @php $promT = $countT > 0 ? round($sumaT / $countT, 1) : 0; @endphp
-                        <td class="prom-col">{{ $promT }}</td>
+                        @php $promT = $countT > 0 ? (int) round($sumaT / $countT) : 0; $repT = $promT > 0 && $promT < 51 ? 'prom-rep' : ''; @endphp
+                        <td class="prom-col {{ $repT }}">{{ $promT ?: '' }}</td>
                         <td class="suma-col">{{ $sumaT }}</td>
-                        <td class="prom-final">{{ $promT }}</td>
+                        <td class="prom-final {{ $repT }}">{{ $promT ?: '' }}</td>
                     @endif
 
                     {{-- Asistencia --}}

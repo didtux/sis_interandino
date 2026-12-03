@@ -22,8 +22,10 @@ class CentralizadorDocenteController extends Controller
     {
         $u = auth()->user();
         if ($u->us_entidad_tipo === 'docente') return (string) $u->us_entidad_id;
-        abort_unless($u->rol_id == 1 || $u->tieneCapacidad('notas.reportes'), 403,
-            'Para ver el centralizador de otros docentes hace falta la capacidad «Generar reportes de notas de todos los cursos».');
+        // Se habilita en Roles → Notas → Centralizador Docente (Ver; Exportar para PDF y Excel)
+        $accion = in_array($request->route()->getActionMethod(), ['pdf', 'excel'], true) ? 'perm_exportar' : 'perm_ver';
+        abort_unless($u->rol_id == 1 || $u->tienePermiso('notas.centralizador-docente', $accion), 403,
+            'Su rol no tiene «' . ($accion === 'perm_ver' ? 'Ver' : 'Exportar') . '» en Notas → Centralizador Docente.');
         return $request->input('doc_codigo');
     }
 

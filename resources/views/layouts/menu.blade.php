@@ -292,7 +292,7 @@ setInterval(function () {
     <ul class="collapse {{ Request::is('notas*') || Request::is('asistencia-clases*') ? 'show' : '' }}" id="notasMenu">
         <li><a href="{{ route('notas.index') }}"><i class="fas fa-clipboard-list"></i> Calificaciones</a></li>
         <li><a href="{{ route('alertas.matriz') }}"><i class="fas fa-triangle-exclamation"></i> Advertencia Parcial</a></li>
-        @if($esAdmin || $user->us_entidad_tipo === 'docente' || $user->tieneCapacidad('notas.reportes'))
+        @if($esAdmin || $user->us_entidad_tipo === 'docente' || $user->tieneAccesoModulo('notas.centralizador-docente'))
         <li><a href="{{ route('notas.centralizador-docente') }}"><i class="fas fa-table"></i> Centralizador docente</a></li>
         @endif
         @if($esAdmin || $user->tieneAccesoModulo('notas.rendimiento'))

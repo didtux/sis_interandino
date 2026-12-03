@@ -86,3 +86,26 @@ WHERE tpago_metodo = 'EFECTIVO' AND tpago_monto_efectivo = 0 AND tpago_monto_qr 
 -- La APK abre /app_asistencia/, que ahora lleva a /escaneo con usuario. Para no
 -- pedir la contraseña cada vez, el usuario de escaneo queda recordado (cookie).
 ALTER TABLE rol_usuarios ADD COLUMN IF NOT EXISTS remember_token VARCHAR(100) NULL;
+
+-- ── Centralizador docente en Roles ──────────────────────────────────────────
+-- Submódulo de Notas para habilitarlo por rol (Ver = pantalla, Exportar = PDF y
+-- Excel de cualquier docente). El docente siempre ve sólo el suyo.
+INSERT INTO rol_modulos (mod_nombre, mod_slug, mod_icono, mod_padre_id, mod_orden, mod_visible)
+SELECT 'Centralizador Docente', 'notas.centralizador-docente', 'fas fa-table', m.mod_id, 47, 1
+FROM rol_modulos m
+WHERE m.mod_slug = 'notas'
+  AND NOT EXISTS (SELECT 1 FROM rol_modulos WHERE mod_slug = 'notas.centralizador-docente');
+
+-- Nadie pierde acceso: lo reciben los roles con «Centralizador Anual» y los que
+-- ya lo veían por la capacidad «Generar reportes de notas de todos los cursos».
+INSERT IGNORE INTO rol_permisos (rol_id, mod_id, perm_ver, perm_exportar)
+SELECT p.rol_id, n.mod_id, 1, 1
+FROM rol_permisos p
+JOIN rol_modulos a ON a.mod_id = p.mod_id AND a.mod_slug = 'notas.centralizador-anual'
+JOIN rol_modulos n ON n.mod_slug = 'notas.centralizador-docente'
+WHERE p.perm_ver = 1;
+INSERT IGNORE INTO rol_permisos (rol_id, mod_id, perm_ver, perm_exportar)
+SELECT c.rol_id, n.mod_id, 1, 1
+FROM rol_capacidades c
+JOIN rol_modulos n ON n.mod_slug = 'notas.centralizador-docente'
+WHERE c.cap_slug = 'notas.reportes';
